@@ -5,6 +5,12 @@ dist
 tmp
 .tmp-pdf
 .env
+.env.*
+backups
+imports
+.cache
+.gocache*
+ravshan-link-v2*
 backend/.git
 backend/tmp
 
