@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/ravshann/predlozhka/backend/internal/domain"
+	"github.com/ravshann/predlozhka/backend/internal/media"
 	"github.com/ravshann/predlozhka/backend/internal/twitch"
 )
 
@@ -61,6 +62,7 @@ type AuditParams struct {
 }
 
 type CreateSubmissionInput struct {
+	Upload           *media.Grant
 	ContentKind      string
 	SourceType       string
 	SourceURL        string

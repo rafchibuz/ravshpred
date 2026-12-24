@@ -77,6 +77,8 @@ type Video struct {
 }
 
 type RavshTOKItem struct {
+	ShareCode       string    `json:"share_code"`
+	ObjectID        string    `json:"-"`
 	Views           int64     `json:"views"`
 	UniqueViewers   int64     `json:"unique_viewers"`
 	ID              string    `json:"id"`
@@ -255,12 +257,12 @@ type UserDetail struct {
 }
 
 type ViewerRatingEntry struct {
-	Rank           int        `json:"rank"`
-	TwitchID       string     `json:"twitch_id"`
-	Login          string     `json:"login"`
-	DisplayName    string     `json:"display_name"`
-	AvatarURL      string     `json:"avatar_url,omitempty"`
-	Role           string     `json:"role"`
+	Rank            int        `json:"rank"`
+	TwitchID        string     `json:"twitch_id"`
+	Login           string     `json:"login"`
+	DisplayName     string     `json:"display_name"`
+	AvatarURL       string     `json:"avatar_url,omitempty"`
+	Role            string     `json:"role"`
 	Score           int        `json:"score"`
 	Messages        int        `json:"messages"`
 	CountedMessages int        `json:"counted_messages"`

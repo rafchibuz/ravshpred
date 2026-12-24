@@ -166,6 +166,10 @@ func New(ctx context.Context, databaseURL string) (*Store, error) {
 		pool.Close()
 		return nil, fmt.Errorf("apply rating formula v2: %w", err)
 	}
+	if _, err := pool.Exec(ctx, uploadsSchema); err != nil {
+		pool.Close()
+		return nil, fmt.Errorf("apply uploads: %w", err)
+	}
 	if _, err := pool.Exec(ctx, nominationsSchema); err != nil {
 		pool.Close()
 		return nil, fmt.Errorf("apply nominations: %w", err)
@@ -554,7 +558,18 @@ func (s *Store) CreateSubmission(ctx context.Context, input store.CreateSubmissi
 	if err != nil {
 		return domain.Video{}, err
 	}
-	if input.SourceType == "short_video" {
+	if upload := input.Upload; upload != nil {
+		_, err := tx.Exec(ctx, `
+			INSERT INTO ravshtok_media(submission_id,platform,external_id,status,duration_seconds,size_bytes,ready_at,expires_at)
+			VALUES($1,'upload',$2,'ready',$3,$4,to_timestamp($5),to_timestamp($5)+interval '720 hours')`,
+			id, upload.ID, upload.Seconds, upload.Bytes, float64(upload.Created))
+		if isUniqueViolation(err) {
+			return domain.Video{}, store.ErrDuplicate
+		}
+		if err != nil {
+			return domain.Video{}, err
+		}
+	} else if input.SourceType == "short_video" {
 		platform := "tiktok"
 		if strings.Contains(strings.ToLower(input.SourceURL), "instagram.com") {
 			platform = "instagram"
@@ -786,15 +801,21 @@ func (s *Store) UpdateSubmissionContent(ctx context.Context, input store.UpdateS
 		}
 		return domain.Video{}, err
 	}
-	if contentKind != "stream_idea" && sourceType != "youtube" && input.SourceURL == "" {
+	var upload bool
+	if sourceType == "short_video" {
+		if err := tx.QueryRow(ctx, `SELECT platform='upload' FROM ravshtok_media WHERE submission_id=$1`, input.SubmissionID).Scan(&upload); err != nil {
+			return domain.Video{}, err
+		}
+	}
+	if contentKind != "stream_idea" && !upload && sourceType != "youtube" && input.SourceURL == "" {
 		return domain.Video{}, store.ErrConflict
 	}
 	command, err := tx.Exec(ctx, `
 		UPDATE submissions SET title=$3,
-			source_url=CASE WHEN source_type='youtube' THEN source_url WHEN content_kind='stream_idea' THEN '' ELSE $4 END,
+			source_url=CASE WHEN $6 OR source_type='youtube' THEN source_url WHEN content_kind='stream_idea' THEN '' ELSE $4 END,
 			submitter_comment=$5,updated_at=now(),version=version+1
 		WHERE id::text=$1 AND version=$2 AND deleted_at IS NULL`,
-		input.SubmissionID, input.Version, input.Title, input.SourceURL, input.Comment)
+		input.SubmissionID, input.Version, input.Title, input.SourceURL, input.Comment, upload)
 	if isUniqueViolation(err) {
 		return domain.Video{}, store.ErrDuplicate
 	}
@@ -804,7 +825,7 @@ func (s *Store) UpdateSubmissionContent(ctx context.Context, input store.UpdateS
 	if command.RowsAffected() != 1 {
 		return domain.Video{}, store.ErrVersionConflict
 	}
-	if sourceType == "short_video" {
+	if sourceType == "short_video" && !upload {
 		platform := "tiktok"
 		if strings.Contains(strings.ToLower(input.SourceURL), "instagram.com") {
 			platform = "instagram"

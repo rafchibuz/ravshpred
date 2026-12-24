@@ -46,7 +46,7 @@ func testDatabase(t *testing.T) *Store {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, sql := range []string{string(base), newsSchema, portalSchema, moviesSchema, submissionKindsSchema, twitchCacheSchema, unbanAppealsSchema, viewerRatingSchema, ratingSnapshotsSchema, ratingAvatarsSchema, newsNotificationsSchema, ravshTOKSchema, ratingFormulaV2Schema, nominationsSchema} {
+	for _, sql := range []string{string(base), newsSchema, portalSchema, moviesSchema, submissionKindsSchema, twitchCacheSchema, unbanAppealsSchema, viewerRatingSchema, ratingSnapshotsSchema, ratingAvatarsSchema, newsNotificationsSchema, ravshTOKSchema, ratingFormulaV2Schema, nominationsSchema, uploadsSchema} {
 		if _, err := pool.Exec(ctx, sql); err != nil {
 			t.Fatal(err)
 		}

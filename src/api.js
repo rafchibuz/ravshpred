@@ -214,7 +214,40 @@ export async function loadWorkspace(role) {
   return result;
 }
 
+export const uploadsEnabled = () => request('/uploads').then((r) => !!r.enabled);
+export const sharedVideo = (code) => request('/shared/' + code).then((r) => r.data);
+
+export async function uploadFile(file, onProgress) {
+  if (!file || !file.size || file.size > 200 * 1024 * 1024) throw new Error('Выберите видео до 200 МБ');
+  const { url, token } = await request('/uploads/ticket', { method: 'POST' });
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', url);
+    xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+    xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(Math.floor(e.loaded * 100 / e.total)); };
+    xhr.onerror = () => reject(new Error('Видеосервер недоступен. Проверьте подключение.'));
+    xhr.onload = () => {
+      if (xhr.status === 200) {
+        try {
+          const { receipt } = JSON.parse(xhr.responseText);
+          if (receipt) return resolve(receipt);
+        } catch { /* malformed response */ }
+      }
+      reject(new Error(xhr.status === 413 ? 'Файл превышает лимит 200 МБ' :
+        xhr.status === 422 ? 'Проверьте формат и длительность видео (до 3 минут)' :
+        'Ошибка загрузки. Попробуйте позже.'));
+    };
+    xhr.send(file);
+  });
+}
+
 export function createSubmission(input) {
+  if (input.receipt) {
+    const { receipt, title, comment } = input;
+    return request('/uploads/submit', { method: 'POST', body: { receipt, title, comment } })
+      .then(({ data }) => normalizeVideo(data));
+  }
   return request('/submissions', { method: 'POST', body: input })
     .then((payload) => normalizeVideo(payload.data));
 }
@@ -289,6 +322,7 @@ function normalizeRavshTOKItem(item) {
     sourceUrl: item.source_url || '',
     platform: item.platform || 'tiktok',
     mediaStatus: item.media_status || 'ready',
+    shareCode: item.share_code,
     playbackUrl: item.playback_url || '',
     posterUrl: item.poster_url || '',
     durationSeconds: Number(item.duration_seconds) || 0,
