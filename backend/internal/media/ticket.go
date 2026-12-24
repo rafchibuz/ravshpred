@@ -2,7 +2,7 @@
 package media
 
 import (
-	"crypto/hmac"
+	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
@@ -27,16 +27,20 @@ type Grant struct {
 var objectName = regexp.MustCompile("^[a-f0-9]{32}$")
 var encoding = base64.RawURLEncoding
 
-func mac(secret, body string) []byte {
-	h := hmac.New(sha256.New, []byte(secret))
-	h.Write([]byte(body))
-	return h.Sum(nil)
+// The Worker only needs the verification key. The shared seed stays on the two servers.
+func signingKey(secret string) ed25519.PrivateKey {
+	seed := sha256.Sum256([]byte("ravshan.media.v1:" + secret))
+	return ed25519.NewKeyFromSeed(seed[:])
+}
+
+func PublicKey(secret string) string {
+	return encoding.EncodeToString(signingKey(secret).Public().(ed25519.PublicKey))
 }
 
 func Sign(secret string, g Grant) string {
 	raw, _ := json.Marshal(g)
 	body := encoding.EncodeToString(raw)
-	return body + "." + encoding.EncodeToString(mac(secret, body))
+	return body + "." + encoding.EncodeToString(ed25519.Sign(signingKey(secret), []byte(body)))
 }
 
 func Verify(secret, token, action string) (Grant, bool) {
@@ -46,7 +50,7 @@ func Verify(secret, token, action string) (Grant, bool) {
 		return g, false
 	}
 	got, err := encoding.DecodeString(sig)
-	if err != nil || !hmac.Equal(got, mac(secret, body)) {
+	if err != nil || !ed25519.Verify(signingKey(secret).Public().(ed25519.PublicKey), []byte(body), got) {
 		return g, false
 	}
 	raw, err := encoding.DecodeString(body)

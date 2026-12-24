@@ -31,6 +31,10 @@ func main() {
 	if len(h.secret) < 32 || h.origin == "" || h.dir == "" {
 		log.Fatal("Configure MEDIA_ROOT, FRONTEND_URL and MEDIA_SECRET")
 	}
+	if len(os.Args) == 2 && os.Args[1] == "-public-key" {
+		fmt.Println(media.PublicKey(h.secret))
+		return
+	}
 	if err := os.MkdirAll(h.dir, 0700); err != nil {
 		log.Fatal(err)
 	}

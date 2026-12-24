@@ -5,8 +5,7 @@ services:
       context: ../backend
       dockerfile: media.Dockerfile
     restart: unless-stopped
-    ports:
-      - "127.0.0.1:${MEDIA_PORT:-8099}:8090"
+    networks: [storage]
     environment:
       FRONTEND_URL: ${FRONTEND_URL:?Set site origin}
       MEDIA_SECRET: ${MEDIA_SECRET:?Set shared signing secret}
@@ -31,3 +30,27 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${MEDIA_TUNNEL_TOKEN:?Set the dedicated tunnel token}
+    depends_on:
+      media:
+        condition: service_healthy
+    networks: [egress, storage]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  storage:
+    internal: true
+  egress: {}

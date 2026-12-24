@@ -1,0 +1,18 @@
+name = "ravshan-video"
+main = "worker.js"
+compatibility_date = "2026-01-15"
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "ravshan.tv/video-storage/*", zone_name = "ravshan.tv" }]
+
+[vars]
+MEDIA_PUBLIC_KEY = "REPLACE_WITH_PUBLIC_VERIFICATION_KEY"
+
+[[vpc_services]]
+binding = "MEDIA"
+service_id = "REPLACE_WITH_PRIVATE_SERVICE_ID"
+
+[[ratelimits]]
+name = "REQUESTS"
+namespace_id = "809026"
+simple = { limit = 120, period = 60 }
