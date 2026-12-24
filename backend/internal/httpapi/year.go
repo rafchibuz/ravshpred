@@ -1,0 +1,95 @@
+package httpapi
+
+import (
+	"context"
+	"net/http"
+	"sort"
+	"sync"
+	"time"
+
+	"github.com/ravshann/predlozhka/backend/internal/domain"
+	"github.com/ravshann/predlozhka/backend/internal/twitch"
+)
+
+type yearCache struct {
+	mu    sync.RWMutex
+	clips map[string][]twitch.Clip
+}
+
+var yearChannels = []string{"ravshann", "steel", "renatko"}
+
+func (s *Server) yearRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/year/clips/{channel}", s.yearClips)
+}
+
+func rankedClips(items []twitch.Clip) []twitch.Clip {
+	start, end := domain.RecapWindow()
+	result := make([]twitch.Clip, 0, 100)
+	seen := map[string]bool{}
+	for _, clip := range items {
+		if clip.ID == "" || seen[clip.ID] || clip.CreatedAt.Before(start) || !clip.CreatedAt.Before(end) {
+			continue
+		}
+		seen[clip.ID] = true
+		result = append(result, clip)
+	}
+	sort.SliceStable(result, func(i, j int) bool { return result[i].ViewCount > result[j].ViewCount })
+	return result[:min(len(result), 100)]
+}
+
+// The HTTP path never contacts Twitch. Keep the last successful list on errors.
+func (s *Server) warmYearClips(ctx context.Context) {
+	start, end := domain.RecapWindow()
+	ticker := time.NewTicker(10 * time.Minute)
+	defer ticker.Stop()
+	next := map[string]time.Time{}
+	for {
+		for _, channel := range yearChannels {
+			now := time.Now()
+			if now.Before(next[channel]) || now.Before(start) {
+				continue
+			}
+			until := end
+			if now.Before(end) {
+				until = now
+			}
+			items, err := s.twitch.TopClips(ctx, channel, start, until)
+			if err != nil {
+				s.logger.Warn("recap clips", "channel", channel, "error", err)
+				continue
+			}
+			top := rankedClips(items)
+			s.year.mu.Lock()
+			if s.year.clips == nil {
+				s.year.clips = map[string][]twitch.Clip{}
+			}
+			s.year.clips[channel] = top
+			s.year.mu.Unlock()
+			next[channel] = now.Add(6 * time.Hour)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
+func (s *Server) yearClips(w http.ResponseWriter, r *http.Request) {
+	channel := r.PathValue("channel")
+	switch channel {
+	case "ravshann", "steel", "renatko":
+	default:
+		writeError(w, 400, "channel", "Неизвестный канал")
+		return
+	}
+	s.year.mu.RLock()
+	items, ok := s.year.clips[channel]
+	s.year.mu.RUnlock()
+	if !ok {
+		writeError(w, 503, "pending", "Клипы пока недоступны. Попробуйте ещё раз чуть позже.")
+		return
+	}
+	w.Header().Set("Cache-Control", "public, max-age=300")
+	writeJSON(w, 200, map[string]any{"data": items})
+}

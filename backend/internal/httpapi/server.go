@@ -24,6 +24,7 @@ import (
 )
 
 type Server struct {
+	year               yearCache
 	cfg                config.Config
 	store              store.Store
 	youtube            youtube.Client
@@ -198,6 +199,7 @@ func ratingSince(period string, now time.Time) *time.Time {
 
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
+	s.yearRoutes(mux)
 	mux.HandleFunc("GET /health/live", s.live)
 	mux.HandleFunc("GET /health/ready", s.ready)
 	mux.HandleFunc("GET /api/categories", s.categories)
@@ -525,6 +527,7 @@ func (s *Server) StartClipCacheWarmer(ctx context.Context) {
 	if !s.twitch.Configured() {
 		return
 	}
+	go s.warmYearClips(ctx)
 	go func() {
 		warm := func() {
 			s.refreshTwitchCache(ctx, false)

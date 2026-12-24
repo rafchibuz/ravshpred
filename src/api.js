@@ -373,6 +373,10 @@ export function loadStreamer() {
   return request('/streamer').then((payload) => payload.data || null);
 }
 
+export function loadYearClips(channel) {
+  return request('/year/clips/' + encodeURIComponent(channel)).then(({ data }) => data);
+}
+
 export function loadTwitchClips({ channel = 'all', period = 'week', from = '', to = '' } = {}) {
   const params = new URLSearchParams({ channel, period });
   if (period === 'custom') {

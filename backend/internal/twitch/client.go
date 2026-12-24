@@ -229,7 +229,16 @@ func (c *Client) StreamByLogin(ctx context.Context, login string) (User, *Stream
 	return users.Data[0], &streams.Data[0], nil
 }
 
+// Helix returns a broadcaster's clips in descending order of view count.
+func (c *Client) TopClips(ctx context.Context, login string, start, end time.Time) ([]Clip, error) {
+	return c.clips(ctx, login, &start, &end, 1)
+}
+
 func (c *Client) ClipsByLogin(ctx context.Context, login string, startedAt, endedAt *time.Time) ([]Clip, error) {
+	return c.clips(ctx, login, startedAt, endedAt, 10)
+}
+
+func (c *Client) clips(ctx context.Context, login string, startedAt, endedAt *time.Time, pages int) ([]Clip, error) {
 	if !c.Configured() {
 		return nil, errors.New("twitch is not configured")
 	}
@@ -310,7 +319,7 @@ func (c *Client) ClipsByLogin(ctx context.Context, login string, startedAt, ende
 		if window.end != nil {
 			query.Set("ended_at", window.end.UTC().Format(time.RFC3339))
 		}
-		for page := 0; page < 10; page++ {
+		for page := 0; page < pages; page++ {
 			var clips struct {
 				Data       []Clip `json:"data"`
 				Pagination struct {

@@ -58,6 +58,7 @@ import {
 import * as api from './api.js';
 import { CastingReviewersPanel, CastingView } from './CastingView.jsx';
 import './styles.css';
+import './year.css';
 import { Winter, WinterScene } from './Winter.jsx';
 import twitchIcon from '../assets/social/twitch.png';
 import telegramIcon from '../assets/social/telegram.png';
@@ -526,6 +527,7 @@ function Sidebar({ route, navigate, role, unread, actor, castingAccess, collapse
   const [mobileOpen, setMobileOpen] = useState(false);
   const nav = [
     { key: 'home', label: 'Главная', icon: Home },
+    { key: 'year', label: 'ИТОГИ ГОДА', icon: Sparkles },
     { key: 'community', label: 'Предложка', icon: Play },
     { key: 'ravshtok', label: 'RavshTOK', icon: Smartphone },
     { key: 'clips', label: 'Топ клипы', icon: Clapperboard },
@@ -545,7 +547,7 @@ function Sidebar({ route, navigate, role, unread, actor, castingAccess, collapse
     ...(can(role, 'manage') ? [{ key: 'owner', label: 'Управление', icon: Settings }] : []),
   ];
 
-  const primaryKeys = new Set(['home', 'community', 'ravshtok', 'clips', 'submit']);
+  const primaryKeys = new Set(['home', 'year', 'community', 'ravshtok', 'submit']);
   const go = (key) => {
     navigate(key);
     setMobileOpen(false);
@@ -1014,9 +1016,10 @@ function TwitchClipModal({ clip, onClose }) {
   );
 }
 
-function TwitchClipCard({ clip, onOpen, compact = false }) {
+function TwitchClipCard({ clip, onOpen, compact = false, rank }) {
   return <button className={`clip-card ${compact ? 'is-compact' : ''}`} onClick={() => onOpen(clip)} aria-label={`Смотреть клип «${clip.title}»`}>
     <div className="clip-thumbnail">
+      {rank && <b className="year-rank">#{rank}</b>}
       <img src={clip.thumbnail_url} alt="" loading="lazy" />
       <span className="clip-play"><Play size={22} fill="currentColor" /></span>
       <span className="clip-duration">{Number(clip.duration || 0).toFixed(1).replace('.0', '')} с</span>
@@ -1112,6 +1115,54 @@ function StreamClipsStrip({ streamer, navigate }) {
     {!loading && streamClips.length > 0 && <div className="home-clips-carousel">{clipScroll.left && <button type="button" className="home-clips-arrow is-left" onClick={() => scrollClips(-1)} aria-label="Предыдущие клипы"><ChevronLeft size={23} /></button>}<div className="home-clips-row" ref={clipsRowRef}>{streamClips.map((clip) => <TwitchClipCard key={clip.id} clip={clip} compact onOpen={setSelected} />)}</div>{clipScroll.right && <button type="button" className="home-clips-arrow is-right" onClick={() => scrollClips(1)} aria-label="Следующие клипы"><ChevronRight size={23} /></button>}</div>}
     {selected && <TwitchClipModal clip={selected} onClose={() => setSelected(null)} />}
   </section>;
+}
+
+function YearReview({ actor, onLogin }) {
+  const [tab, setTab] = useState('clips');
+  return <main className="main-content year-page">
+    <header className="year-hero"><WinterScene />
+      <div className="eyebrow"><Sparkles size={14} /> RAVSHANN</div>
+      <h1>ИТОГИ ГОДА <span>2026</span></h1>
+    </header>
+    <nav className="year-tabs" aria-label="Итоги года">
+      {[['clips', 'Топ клипов']].map(([key, title]) =>
+        <button key={key} aria-pressed={tab === key} onClick={() => setTab(key)}>{title}</button>)}
+    </nav>
+    {tab === 'clips' && <YearClips />}
+  </main>;
+}
+
+function YearClips() {
+  const [channel, setChannel] = useState('ravshann');
+  const [selected, setSelected] = useState(null);
+  const [lists, setLists] = useState({});
+  const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
+  const items = lists[channel];
+  useEffect(() => {
+    if (items) return;
+    let active = true;
+    setError('');
+    api.loadYearClips(channel).then((data) => {
+      if (!Array.isArray(data)) throw new Error('Клипы пока недоступны.');
+      if (active) setLists((prev) => ({ ...prev, [channel]: data }));
+    }).catch((e) => { if (active) setError(e.message); });
+    return () => { active = false; };
+  }, [channel, items, retry]);
+  return <>
+    <div className="year-channels">
+      {['ravshann', 'steel', 'renatko'].map((name) =>
+        <button key={name} onClick={() => setChannel(name)} aria-pressed={channel === name}>{name}</button>)}
+      <small>Топ-100 по просмотрам · 2026</small>
+    </div>
+    {!items && <div className="clips-state" role="status">{error
+      ? <>{error}<button className="ghost-btn" onClick={() => setRetry(retry + 1)}>Повторить</button></>
+      : 'Загружаем клипы…'}</div>}
+    {items?.length === 0 && <div className="clips-state">За 2026 год клипов нет</div>}
+    <section className="clips-grid">{items?.map((clip, i) =>
+      <TwitchClipCard key={clip.id} clip={clip} rank={i + 1} onOpen={setSelected} />)}</section>
+    {selected && <TwitchClipModal clip={selected} onClose={() => setSelected(null)} />}
+  </>;
 }
 
 function TwitchClipsView() {
@@ -3713,6 +3764,7 @@ function App() {
   };
   let page;
   if (route === 'home') page = <StreamerHome streamer={state.streamer} navigate={navigate} />;
+  else if (route === 'year') page = <YearReview actor={sessionUser} onLogin={openAuth} />;
   else if (route === 'clips') page = <TwitchClipsView />;
   else if (route === 'ravshtok') page = <RavshTOKView actor={sessionUser} role={role} onLogin={openAuth} notify={notify} />;
   else if (route === 'vods') page = <TwitchVodsView navigate={navigate} />;

@@ -1,0 +1,22 @@
+.year-hero { padding: clamp(24px, 4vw, 55px) 6% 65px; border: 1px solid #47487c; border-radius: 20px; }
+.year-hero h1 { margin: 8px 0 0; font-size: clamp(32px, 5vw, 78px); line-height: 1; letter-spacing: -.055em; font-weight: 900; }
+.year-hero h1 span { color: #ffe09f; }
+.year-hero .eyebrow { color: #cbd9ff; letter-spacing: .22em; }
+.year-tabs, .year-channels { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0; align-items: center; }
+.year-tabs { border-bottom: 1px solid #353348; gap: 22px; margin-top: 12px; }
+.year-tabs button { font-size: 15px; padding: 14px 0; background: none; font-weight: 700; color: #aaa7be; border-bottom: 2px solid transparent; }
+.year-tabs button[aria-pressed=true] { border-color: #b7dfff; color: white; }
+.year-channels button { font-size: 13px; font-weight: 650; color: #cdcade; border: 1px solid #39374c; border-radius: 100px; padding: 9px 18px; background: #1c1b2b; }
+.year-channels button[aria-pressed=true] { background: #c9e7ff; color: #171731; }
+.year-channels small { margin-left: auto; color: #aaa7be; }
+.year-page .clip-thumbnail { position: relative; }
+.year-rank { position: absolute; top: 10px; left: 10px; padding: 4px 9px; border-radius: 6px; background: #101222e8; color: #fff; }
+.year-page .clip-card:nth-child(-n+3) .year-rank { background: #ffe2a2; color: #271f32; }
+@media(max-width:640px) {
+  .year-tabs { gap: 12px; justify-content: space-between; }
+  .year-tabs button { font-size: 12px; }
+  .year-channels button { padding: 8px 14px; }
+  .year-channels small { width: 100%; margin-top: 6px; }
+  .year-hero { padding-bottom: 48px; }
+  .year-hero h1 span { display: block; }
+}
