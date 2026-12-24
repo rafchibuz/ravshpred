@@ -1,0 +1,35 @@
+.app-shell { background: radial-gradient(ellipse 75% 570px at 76% 0, #29204b88, transparent), #0c0d16; }
+.app-shell .sidebar { background: linear-gradient(170deg, #191932, #10111e 55%); border-color: #2a2b44; }
+.sidebar .logo small { color: #a7dafa; }
+.sidebar .side-nav button.active { background: linear-gradient(110deg, #3c306d, #202c53); box-shadow: inset 0 0 0 1px #6858a0; }
+.sidebar .side-nav button.active svg { color: #acf1ff; }
+.topbar { position: relative; background: #101021c9; }
+.topbar::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: 14px; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='176' height='14'%3E%3Cpath d='M0 0Q88 18 176 0' fill='none' stroke='%2353507a'/%3E%3Ccircle cx='22' cy='6' r='2.6' fill='%23ffcb78'/%3E%3Ccircle cx='66' cy='10' r='2.6' fill='%23a1edff'/%3E%3Ccircle cx='110' cy='10' r='2.6' fill='%23ff9ed2'/%3E%3Ccircle cx='154' cy='6' r='2.6' fill='%23c8a9ff'/%3E%3C/svg%3E") repeat-x;
+  filter: drop-shadow(0 1px 4px #b691ff);
+}
+.winter-toggle { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: #9c9aae; background: transparent; }
+.winter-toggle[aria-pressed=true] { color: #a9efff; background: #1b2840; }
+.snowfall { position: fixed; inset: 0; overflow: hidden; z-index: 4; pointer-events: none; }
+.snowfall i { position: absolute; inset: -420px -80px 0; opacity: .48; animation: drift 21s linear infinite;
+  background: radial-gradient(circle at 23px 310px,#fff 1px,transparent 2px),
+    radial-gradient(circle at 135px 37px,#fff 1.5px,transparent 2.5px),
+    radial-gradient(circle at 317px 189px,#c3eaff 1px,transparent 2px),
+    radial-gradient(circle at 399px 390px,#fff 1px,transparent 2px);
+  background-size: 460px 420px; }
+.snowfall i + i { opacity: .72; background-size: 610px 420px; animation-duration: 13s; animation-delay: -7s; }
+@keyframes drift { 50% { transform: translate(32px,210px); } to { transform: translate(0,420px); } }
+body:has(.ravshtok-body, .twitch-live-shell, .clip-modal) .snowfall { display: none; }
+.stream-home .stream-offline, .year-hero { position: relative; isolation: isolate; overflow: hidden;
+  background: radial-gradient(ellipse at 85% 85%,#a56ba6,transparent 46%), linear-gradient(175deg,#101635,#363675 72%,#958ad3); }
+.winter-scene { position: absolute; width: 100%; height: auto; bottom: 0; left: 0; z-index: -1; pointer-events: none; }
+.stream-home .stream-offline { padding: 45px 20px 105px; }
+.stream-home .stream-offline p { color: #d7ddff; text-shadow: 0 1px 5px #10122b; }
+.stream-home .stream-offline > .avatar { border: 3px solid #d5f7ff; box-shadow: 0 0 44px #89abffa6; }
+@media (max-width:640px) {
+  .snowfall i + i { display: none; }
+  .topbar .search-wrap { min-width: 0; }
+  .topbar .top-actions { flex-shrink: 0; }
+  .stream-offline .winter-scene { width: 160%; left: -60%; }
+}

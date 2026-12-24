@@ -58,6 +58,7 @@ import {
 import * as api from './api.js';
 import { CastingReviewersPanel, CastingView } from './CastingView.jsx';
 import './styles.css';
+import { Winter, WinterScene } from './Winter.jsx';
 import twitchIcon from '../assets/social/twitch.png';
 import telegramIcon from '../assets/social/telegram.png';
 import instagramIcon from '../assets/social/instagram.png';
@@ -623,6 +624,7 @@ function Topbar({ role, search, setSearch, navigate, openAuth, onSignOut, unread
         />
       </div>
       <div className="top-actions">
+        <Winter />
         {can(role, 'submit') && (
           <button className="outline-btn hide-mobile" onClick={() => navigate('submit')}>
             <Plus size={15} /> Предложить
@@ -945,6 +947,7 @@ function StreamerHome({ streamer, navigate }) {
       )}
       {!streamer.live && (
         <div className="stream-offline">
+          <WinterScene />
           <Avatar src={streamer.avatar_url} name={streamer.display_name || 'RavshanN'} />
           <span className="stream-state"><i /> СЕЙЧАС НЕ В ЭФИРЕ</span>
           <h1>{streamer.display_name || 'RavshanN'}</h1>
