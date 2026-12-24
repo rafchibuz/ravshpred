@@ -29,7 +29,7 @@ func (s *Server) uploadRoutes(mux *http.ServeMux) {
 }
 
 func (s *Server) mediaEnabled() bool {
-	return strings.HasPrefix(s.cfg.MediaURL, "https://") && len(s.cfg.MediaSecret) >= 32
+	return s.cfg.MediaEnabled && len(s.cfg.MediaSecret) >= 32
 }
 
 func (s *Server) uploadTicket(w http.ResponseWriter, r *http.Request) {
@@ -51,9 +51,9 @@ func (s *Server) uploadTicket(w http.ResponseWriter, r *http.Request) {
 		s.storeError(w, err)
 		return
 	}
-	token := media.Sign(s.cfg.MediaSecret, media.Grant{Action: "upload", ID: randomToken(16), Owner: actor.User.ID, Expires: time.Now().Add(10 * time.Minute).Unix()})
+	token := media.Sign(s.cfg.MediaSecret, media.Grant{Action: "upload", ID: randomToken(16), Owner: actor.User.ID, Expires: time.Now().Add(30 * time.Minute).Unix()})
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, 200, map[string]string{"url": s.cfg.MediaURL + "/upload", "token": token})
+	writeJSON(w, 200, map[string]string{"url": "/video-storage/upload", "token": token})
 }
 
 func (s *Server) submitUpload(w http.ResponseWriter, r *http.Request) {
@@ -111,7 +111,7 @@ func (s *Server) playback(id string) string {
 	}
 	// Round expiry for stable browser cache keys across short-lived feed requests.
 	expiry := time.Now().Truncate(30 * time.Minute).Add(90 * time.Minute).Unix()
-	return s.cfg.MediaURL + "/watch?token=" + media.Sign(s.cfg.MediaSecret, media.Grant{Action: "watch", ID: id, Expires: expiry})
+	return "/video-storage/watch?token=" + media.Sign(s.cfg.MediaSecret, media.Grant{Action: "watch", ID: id, Expires: expiry})
 }
 
 func (s *Server) previewUpload(w http.ResponseWriter, r *http.Request) {

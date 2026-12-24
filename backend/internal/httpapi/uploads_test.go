@@ -27,7 +27,7 @@ func (*uploadStub) CanPreviewUpload(context.Context, string, string, bool) (bool
 
 func TestUploadReceipt(t *testing.T) {
 	db := &uploadStub{stubStore{sessionRole: domain.RoleUser, categories: []domain.Category{{ID: "default", Slug: "uncategorized"}}}}
-	cfg := config.Config{SessionCookieName: "test_session", MediaSecret: strings.Repeat("x", 32), MediaURL: "https://media.example.org", BaseURL: "https://example.org"}
+	cfg := config.Config{SessionCookieName: "test_session", MediaSecret: strings.Repeat("x", 32), MediaEnabled: true, BaseURL: "https://example.org"}
 	h := New(cfg, db, stubYouTube{}, nil).Handler()
 	call := func(path, body string, authenticated bool) *httptest.ResponseRecorder {
 		r := httptest.NewRequest("POST", "/api/uploads/"+path, strings.NewReader(body))
@@ -45,7 +45,7 @@ func TestUploadReceipt(t *testing.T) {
 	}
 	w := call("ticket", "", true)
 	var result struct{ Token, URL string }
-	if json.Unmarshal(w.Body.Bytes(), &result) != nil || result.URL != cfg.MediaURL+"/upload" {
+	if json.Unmarshal(w.Body.Bytes(), &result) != nil || result.URL != "/video-storage/upload" {
 		t.Fatal(w.Code)
 	}
 	g, ok := media.Verify(cfg.MediaSecret, result.Token, "upload")

@@ -8,7 +8,8 @@ import (
 )
 
 type Config struct {
-	MediaURL, MediaSecret  string
+	MediaEnabled           bool
+	MediaSecret            string
 	NominationsOpen        bool
 	Address                string
 	BaseURL                string
@@ -30,7 +31,7 @@ type Config struct {
 
 func Load() (Config, error) {
 	cfg := Config{
-		MediaURL:               strings.TrimRight(os.Getenv("MEDIA_URL"), "/"),
+		MediaEnabled:           os.Getenv("MEDIA_ENABLED") == "true",
 		MediaSecret:            os.Getenv("MEDIA_SECRET"),
 		NominationsOpen:        os.Getenv("NOMINATIONS_OPEN") == "true",
 		Address:                env("API_ADDRESS", ":8080"),

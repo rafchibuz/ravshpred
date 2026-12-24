@@ -1,6 +1,11 @@
 :80 {
 	encode zstd gzip
 
+	# The edge handles video requests. Never proxy files to the API on a missing route.
+	handle /video-storage/* {
+		respond 503
+	}
+
 	handle /api/* {
 		reverse_proxy api:8080
 	}

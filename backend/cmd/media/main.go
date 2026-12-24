@@ -44,7 +44,7 @@ func main() {
 	log.Fatal(srv.ListenAndServe())
 }
 
-var owned = regexp.MustCompile(`^[a-f0-9]{32}\.(mp4|part|tmp|used)$`)
+var owned = regexp.MustCompile(`^[a-f0-9]{32}\.(mp4|part|tmp|used|lock|result)$`)
 
 func (h host) clean() {
 	entries, err := os.ReadDir(h.dir)
@@ -88,7 +88,7 @@ func (h host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case r.Method == "GET" && r.URL.Path == "/health":
 		w.WriteHeader(200)
-	case r.Method == "PUT" && r.URL.Path == "/upload":
+	case (r.Method == "PUT" && r.URL.Path == "/upload") || (r.Method == "GET" && r.URL.Path == "/upload/status"):
 		h.upload(w, r)
 	case (r.Method == "HEAD" || r.Method == "GET") && r.URL.Path == "/watch":
 		g, ok := media.Verify(h.secret, r.URL.Query().Get("token"), "watch")
@@ -116,54 +116,123 @@ func (h host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+const chunkBytes = 8 << 20
+
 func (h host) upload(w http.ResponseWriter, r *http.Request) {
-	g, ok := media.Verify(h.secret, strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "), "upload")
-	if !ok || g.Owner == "" {
+	token, bearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	g, ok := media.Verify(h.secret, token, "upload")
+	if !bearer || !ok || g.Owner == "" {
 		http.Error(w, "Запросите новую загрузку", 403)
 		return
 	}
-	if r.ContentLength > media.MaxBytes {
-		http.Error(w, "Максимум 200 МБ", 413)
+	base := filepath.Join(h.dir, g.ID)
+	if r.Method == "GET" {
+		if result, err := os.ReadFile(base + ".result"); err == nil {
+			if len(result) == 0 {
+				w.WriteHeader(422)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(map[string]string{"receipt": string(result)})
+		} else if _, err := os.Stat(base + ".used"); err == nil {
+			w.WriteHeader(202)
+		} else {
+			w.WriteHeader(404)
+		}
+		return
+	}
+	if r.ContentLength > chunkBytes {
+		w.WriteHeader(413)
+		return
+	}
+	part, err := strconv.Atoi(r.URL.Query().Get("part"))
+	last := r.URL.Query().Get("last") == "1"
+	if err != nil || part < 0 || part >= media.MaxBytes/chunkBytes || (!last && part == media.MaxBytes/chunkBytes-1) {
+		w.WriteHeader(400)
+		return
+	}
+	// Serialize writes per ticket, even when two requests arrive together.
+	lock, err := os.OpenFile(base+".lock", os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if err != nil {
+		w.WriteHeader(409)
+		return
+	}
+	lock.Close()
+	defer os.Remove(base + ".lock")
+	if _, err := os.Stat(base + ".used"); !os.IsNotExist(err) {
+		w.WriteHeader(409)
 		return
 	}
 	select {
 	case h.slots <- struct{}{}:
-		defer func() { <-h.slots }()
 	default:
-		http.Error(w, "Сервер занят. Повторите позже", 503)
+		w.WriteHeader(503)
 		return
 	}
-	base := filepath.Join(h.dir, g.ID)
-	f, err := os.OpenFile(base+".used", os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	processing := false
+	defer func() {
+		if !processing {
+			<-h.slots
+		}
+	}()
+	src := base + ".part"
+	input, err := os.OpenFile(src, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600)
 	if err != nil {
-		http.Error(w, "Загрузка уже использована", 409)
+		w.WriteHeader(507)
 		return
 	}
-	f.Close()
+	offset := int64(part) * chunkBytes
+	if info, err := input.Stat(); err != nil || info.Size() != offset {
+		input.Close()
+		w.WriteHeader(409)
+		return
+	}
+	n, err := io.Copy(input, http.MaxBytesReader(w, r.Body, chunkBytes))
+	closeErr := input.Close()
+	if err != nil || closeErr != nil || n == 0 || (!last && n != chunkBytes) {
+		if os.Truncate(src, offset) != nil || closeErr != nil {
+			w.WriteHeader(507)
+			return
+		}
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			w.WriteHeader(413)
+		} else {
+			w.WriteHeader(400)
+		}
+		return
+	}
+	if !last {
+		w.WriteHeader(204)
+		return
+	}
+	if err := os.Rename(base+".lock", base+".used"); err != nil {
+		w.WriteHeader(507)
+		return
+	}
+	processing = true
+	go func() {
+		defer func() { <-h.slots }()
+		receipt, err := h.process(base, g)
+		if err != nil {
+			log.Print(err)
+		}
+		// Publish only complete receipts. An empty result means processing failed.
+		if err := os.WriteFile(base+".tmp", []byte(receipt), 0600); err != nil || os.Rename(base+".tmp", base+".result") != nil {
+			log.Print("failed to publish upload result")
+		}
+	}()
+	w.WriteHeader(202)
+}
+
+func (h host) process(base string, g media.Grant) (string, error) {
 	src, out := base+".part", base+".tmp"
 	defer os.Remove(src)
 	defer os.Remove(out)
-	input, err := os.OpenFile(src, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
-	if err != nil {
-		http.Error(w, "Ошибка хранилища", 507)
-		return
-	}
-	n, err := io.Copy(input, http.MaxBytesReader(w, r.Body, media.MaxBytes))
-	closeErr := input.Close()
-	var tooLarge *http.MaxBytesError
-	if errors.As(err, &tooLarge) {
-		http.Error(w, "Максимум 200 МБ", 413)
-		return
-	}
-	if err != nil || closeErr != nil || n == 0 {
-		http.Error(w, "Файл не получен целиком", 400)
-		return
-	}
-	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
 	if _, err := probe(ctx, src); err != nil {
-		http.Error(w, "Нужен корректный видеофайл до 3 минут", 422)
-		return
+		return "", errors.New("Нужен корректный видеофайл до 3 минут")
 	}
 	// Decode and normalize on the media server. Check the actual result as well as input metadata.
 	cmd := exec.CommandContext(ctx, "ffmpeg", "-v", "error", "-nostdin", "-xerror", "-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,webm", "-threads", "2", "-i", src,
@@ -172,26 +241,22 @@ func (h host) upload(w http.ResponseWriter, r *http.Request) {
 		"-c:v", "libx264", "-pix_fmt", "yuv420p", "-threads", "2", "-preset", "veryfast", "-crf", "23", "-maxrate", "5M", "-bufsize", "10M", "-c:a", "aac", "-ac", "2", "-b:a", "128k", "-movflags", "+faststart", "-f", "mp4", out)
 	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "SystemRoot=" + os.Getenv("SystemRoot")}
 	if err := cmd.Run(); err != nil {
-		http.Error(w, "Не удалось обработать видео", 422)
-		return
+		return "", errors.New("Не удалось обработать видео")
 	}
 	duration, err := probe(ctx, out)
 	if err != nil {
-		http.Error(w, "Видео повреждено или длиннее 3 минут", 422)
-		return
+		return "", errors.New("Видео повреждено или длиннее 3 минут")
 	}
 	info, err := os.Stat(out)
 	if err != nil || info.Size() > media.MaxBytes || os.Rename(out, base+".mp4") != nil {
-		http.Error(w, "Ошибка сохранения видео", 507)
-		return
+		return "", errors.New("Ошибка сохранения видео")
 	}
 	g.Action = "receipt"
 	g.Created = info.ModTime().Unix()
 	g.Expires = time.Now().Add(30 * time.Minute).Unix()
 	g.Seconds = int(math.Ceil(duration))
 	g.Bytes = info.Size()
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{"receipt": media.Sign(h.secret, g)})
+	return media.Sign(h.secret, g), nil
 }
 
 func probe(ctx context.Context, path string) (float64, error) {

@@ -221,26 +221,49 @@ export const sharedVideo = (code) => request('/shared/' + code).then((r) => r.da
 export async function uploadFile(file, onProgress) {
   if (!file || !file.size || file.size > 200 * 1024 * 1024) throw new Error('Выберите видео до 200 МБ');
   const { url, token } = await request('/uploads/ticket', { method: 'POST' });
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open('PUT', url);
-    xhr.setRequestHeader('Authorization', 'Bearer ' + token);
-    xhr.setRequestHeader('Content-Type', 'application/octet-stream');
-    xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(Math.floor(e.loaded * 100 / e.total)); };
-    xhr.onerror = () => reject(new Error('Видеосервер недоступен. Проверьте подключение.'));
-    xhr.onload = () => {
-      if (xhr.status === 200) {
-        try {
-          const { receipt } = JSON.parse(xhr.responseText);
-          if (receipt) return resolve(receipt);
-        } catch { /* malformed response */ }
+  if (url !== '/video-storage/upload' || !token) throw new Error('Видеосервер пока не подключён.');
+  const chunkSize = 8 * 1024 * 1024;
+  const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  async function send(path, body) {
+    for (let attempt = 0; ; attempt++) {
+      let response;
+      try {
+        response = await fetch(url + path, {
+          method: body ? 'PUT' : 'GET', body,
+          headers: { Authorization: 'Bearer ' + token },
+          credentials: 'omit', redirect: 'error', cache: 'no-store', mode: 'same-origin',
+          signal: AbortSignal.timeout(body ? 180000 : 15000),
+        });
+      } catch {
+        throw new Error('Видеосервер недоступен. Проверьте подключение.');
       }
-      reject(new Error(xhr.status === 413 ? 'Файл превышает лимит 200 МБ' :
-        xhr.status === 422 ? 'Проверьте формат и длительность видео (до 3 минут)' :
-        'Ошибка загрузки. Попробуйте позже.'));
-    };
-    xhr.send(file);
-  });
+      if (response.ok) return response;
+      if (response.status === 422) throw new Error('Проверьте формат и длительность видео (до 3 минут).');
+      if (response.status === 403) throw new Error('Срок загрузки истёк. Отправьте видео снова.');
+      if (response.status !== 503 || attempt >= 4) throw new Error('Не удалось загрузить видео. Повторите позже.');
+      await pause(1500 * (attempt + 1));
+    }
+  }
+  for (let start = 0; start < file.size; start += chunkSize) {
+    const end = Math.min(file.size, start + chunkSize);
+    const last = end === file.size;
+    const response = await send('?part=' + start / chunkSize + '&last=' + Number(last),
+      file.slice(start, end, 'application/octet-stream'));
+    if (response.status !== (last ? 202 : 204)) throw new Error('Видеосервер не подтвердил загрузку.');
+    onProgress(Math.floor(end * 100 / file.size));
+  }
+  const deadline = Date.now() + 11 * 60 * 1000;
+  while (Date.now() < deadline) {
+    const response = await send('/status');
+    if (response.status === 202) {
+      await pause(2500);
+      continue;
+    }
+    const result = await response.json().catch(() => ({}));
+    if (result.receipt) return result.receipt;
+    break;
+  }
+  throw new Error('Не удалось завершить обработку. Повторите позже.');
 }
 
 export function createSubmission(input) {
