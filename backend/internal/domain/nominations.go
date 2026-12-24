@@ -8,6 +8,8 @@ type Nominee struct {
 }
 
 type Nomination struct {
+	Choice  *Nominee  `json:"choice,omitempty"`
+	Hint    string    `json:"hint,omitempty"`
 	Key     string    `json:"key"`
 	Title   string    `json:"title"`
 	Total   int       `json:"total"`

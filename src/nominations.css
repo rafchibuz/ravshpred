@@ -10,3 +10,16 @@
 .nominee img, .nominee b { display: grid; place-items: center; border-radius: 50%; width: 32px; height: 32px; background: #51477a; }
 .nominee span { min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: left; }
 .nominee i { display: block; height: 4px; background: linear-gradient(90deg,#bd92ff,#98e4ff); border-radius: 4px; margin-top: 6px; }
+
+.ballot-grid .ballot { overflow: visible; min-width: 0; }
+.ballot form .primary-btn:disabled { opacity: .48; cursor: default; }
+.chatter-picker { position: relative; flex: 1; min-width: 0; }
+.chatter-picker input { width: 100%; }
+.chatter-options { position: absolute; z-index: 8; left: 0; top: calc(100% + 6px); width: max(100%, 220px); max-height: 194px; overflow-y: auto; padding: 5px; background: #19192b; box-shadow: 0 12px 30px #0008; border: 1px solid #494260; border-radius: 12px; }
+.chatter-options > small { display: block; padding: 7px; }
+.chatter-options button { display: flex; align-items: center; gap: 8px; width: 100%; font-size: 13px; overflow-wrap: anywhere; padding: 8px; background: none; border-radius: 6px; }
+.chatter-options button:hover, .chatter-options button[aria-selected=true] { background: #413067; }
+.chatter-options img, .chatter-options b, .streamer-choice img { display: grid; place-items: center; width: 26px; flex: 0 0 26px; height: 26px; border-radius: 50%; background: #464169; }
+.streamer-choice { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px; background: #433328; color: #ffda92; font-size: 12px; border-radius: 10px; }
+.streamer-choice strong { overflow-wrap: anywhere; }
+.year-page:has(.chatter-options) { padding-bottom: 235px; }

@@ -11,17 +11,44 @@ import (
 //go:embed migrations/000021_nominations.sql
 var nominationsSchema string
 
-func (s *Store) CachedNominee(ctx context.Context, login string) (domain.Nominee, error) {
+// Search and validate selections against the complete snapshot, including ranks beyond 100.
+const nomineeFields = `SELECT e.user_id,lower(e.payload->>'login'),
+ COALESCE(NULLIF(p.avatar_url,''),NULLIF(e.payload->>'avatar_url',''),NULLIF(u.avatar_url,''),n.avatar,'')
+ FROM twitch_rating_snapshot_entries e
+ LEFT JOIN twitch_rating_profiles p ON p.user_id=e.user_id
+ LEFT JOIN users u ON u.twitch_id=e.user_id AND u.deleted_at IS NULL
+ LEFT JOIN recap_2026_profiles n ON n.twitch_id=e.user_id
+ WHERE e.snapshot_key='all:2026' `
+
+func (s *Store) FindChatters(ctx context.Context, prefix string) ([]domain.Nominee, error) {
+	rows, err := s.pool.Query(ctx, nomineeFields+`
+ AND lower(e.payload->>'login') COLLATE "C" >= $1 AND lower(e.payload->>'login') COLLATE "C" < $1||'{'
+ ORDER BY lower(e.payload->>'login') COLLATE "C",e.user_id LIMIT 8`, prefix)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	list := []domain.Nominee{}
+	for rows.Next() {
+		var n domain.Nominee
+		if err := rows.Scan(&n.ID, &n.Login, &n.Avatar); err != nil {
+			return nil, err
+		}
+		list = append(list, n)
+	}
+	return list, rows.Err()
+}
+
+func (s *Store) Chatter(ctx context.Context, id string) (domain.Nominee, error) {
 	var n domain.Nominee
-	err := s.pool.QueryRow(ctx, `SELECT twitch_id,login,avatar FROM recap_2026_profiles
- WHERE login=$1 AND updated_at>now()-interval '24 hours' ORDER BY updated_at DESC LIMIT 1`, login).Scan(&n.ID, &n.Login, &n.Avatar)
+	err := s.pool.QueryRow(ctx, nomineeFields+" AND e.user_id=$1", id).Scan(&n.ID, &n.Login, &n.Avatar)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return n, nil
 	}
 	return n, err
 }
 
-func (s *Store) Nominate(ctx context.Context, voter, key string, n domain.Nominee) error {
+func (s *Store) Nominate(ctx context.Context, voter, key string, n domain.Nominee, streamer bool) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return err
@@ -36,8 +63,13 @@ func (s *Store) Nominate(ctx context.Context, voter, key string, n domain.Nomine
  WHERE recap_2026_profiles.updated_at<=now()-interval '24 hours' OR recap_2026_profiles.login<>excluded.login`, n.ID, n.Login, n.Avatar); err != nil {
 		return err
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO recap_2026_votes(voter,category,candidate) VALUES($1,$2,$3)
+	if streamer {
+		_, err = tx.Exec(ctx, `INSERT INTO recap_2026_choice(category,voter,candidate) VALUES($1,$2,$3)
+ ON CONFLICT(category) DO UPDATE SET candidate=excluded.candidate,voter=excluded.voter`, key, voter, n.ID)
+	} else {
+		_, err = tx.Exec(ctx, `INSERT INTO recap_2026_votes(voter,category,candidate) VALUES($1,$2,$3)
  ON CONFLICT(voter,category) DO UPDATE SET candidate=excluded.candidate WHERE recap_2026_votes.candidate<>excluded.candidate`, voter, key, n.ID)
+	}
 	if err != nil {
 		return err
 	}
@@ -45,7 +77,8 @@ func (s *Store) Nominate(ctx context.Context, voter, key string, n domain.Nomine
 }
 
 func (s *Store) MyNominations(ctx context.Context, voter string) (map[string]string, error) {
-	rows, err := s.pool.Query(ctx, `SELECT category,login FROM recap_2026_votes JOIN recap_2026_profiles ON twitch_id=candidate WHERE voter=$1`, voter)
+	rows, err := s.pool.Query(ctx, `SELECT category,login FROM recap_2026_votes JOIN recap_2026_profiles ON twitch_id=candidate WHERE voter=$1
+ UNION ALL SELECT category,login FROM recap_2026_choice JOIN recap_2026_profiles ON twitch_id=candidate WHERE voter=$1`, voter)
 	if err != nil {
 		return nil, err
 	}
@@ -65,7 +98,8 @@ func (s *Store) NominationLeaders(ctx context.Context, categories []domain.Nomin
 	rows, err := s.pool.Query(ctx, `SELECT t.category,t.total,p.twitch_id,p.login,p.avatar,c.votes FROM recap_2026_totals t
  CROSS JOIN LATERAL (SELECT candidate,votes FROM recap_2026_counts WHERE category=t.category AND votes>0
  ORDER BY votes DESC,candidate LIMIT 4) c JOIN recap_2026_profiles p ON p.twitch_id=c.candidate
- ORDER BY t.category,c.votes DESC,c.candidate`)
+ UNION ALL SELECT category,-1,p.twitch_id,p.login,p.avatar,0 FROM recap_2026_choice JOIN recap_2026_profiles p ON p.twitch_id=candidate
+ ORDER BY 1,6 DESC,3`)
 	if err != nil {
 		return err
 	}
@@ -79,6 +113,10 @@ func (s *Store) NominationLeaders(ctx context.Context, categories []domain.Nomin
 		}
 		for i := range categories {
 			if categories[i].Key == key {
+				if total < 0 {
+					categories[i].Choice = &n
+					break
+				}
 				categories[i].Total = total
 				categories[i].Leaders = append(categories[i].Leaders, n)
 			}

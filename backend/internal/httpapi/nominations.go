@@ -13,6 +13,19 @@ import (
 
 var categories2026 = []domain.Nomination{
 	{Key: "viewer", Title: "Зритель года"},
+	{Key: "air", Title: "Воздух года", Hint: "Обещал зайти на пять минут и пропал до следующего года."},
+	{Key: "stories", Title: "Пиздабол года"},
+	{Key: "fail", Title: "Даун года"},
+	{Key: "spam", Title: "Спаммер года"},
+	{Key: "favorite", Title: "Любимчик года"},
+	{Key: "vip", Title: "Випер года"},
+	{Key: "mod", Title: "Модератор года"},
+	{Key: "annoyance", Title: "Заёба года"},
+	{Key: "whiner", Title: "Нытик года"},
+	{Key: "pzr", Title: "ПЗР года", Hint: "Пизда затмила разум. Его встречали в чате у каждой стримерши на Twitch."},
+	{Key: "comeback", Title: "Камбэк года", Hint: "Вернулся после долгой паузы, и чат сразу его узнал."},
+	{Key: "context", Title: "Контекст года", Hint: "Помнит, откуда пошёл любой локальный мем."},
+	{Key: "night", Title: "Ночной дозор", Hint: "Досидел до конца даже на самых долгих стримах."},
 	{Key: "memes", Title: "Мемолог года"},
 	{Key: "clips", Title: "Клипмейкер года"},
 	{Key: "chat", Title: "Душа чата"},
@@ -20,8 +33,9 @@ var categories2026 = []domain.Nomination{
 var nomineeLogin = regexp.MustCompile("^[a-z0-9_]{1,25}$")
 
 type nominationStore interface {
-	CachedNominee(context.Context, string) (domain.Nominee, error)
-	Nominate(context.Context, string, string, domain.Nominee) error
+	FindChatters(context.Context, string) ([]domain.Nominee, error)
+	Chatter(context.Context, string) (domain.Nominee, error)
+	Nominate(context.Context, string, string, domain.Nominee, bool) error
 	MyNominations(context.Context, string) (map[string]string, error)
 	NominationLeaders(context.Context, []domain.Nomination) error
 }
@@ -92,12 +106,12 @@ func (s *Server) nominations(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		var input struct {
-			Login string `json:"login"`
+			ID string `json:"id"`
 		}
 		if !decodeJSON(w, r, &input) {
 			return
 		}
-		login := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(input.Login)), "@")
+
 		key := r.PathValue("category")
 		valid := false
 		for _, c := range categories2026 {
@@ -105,7 +119,7 @@ func (s *Server) nominations(w http.ResponseWriter, r *http.Request) {
 				valid = true
 			}
 		}
-		if !valid || !nomineeLogin.MatchString(login) {
+		if !valid || input.ID == "" || len(input.ID) > 32 {
 			writeError(w, 400, "invalid", "Проверьте номинацию и Twitch-ник")
 			return
 		}
@@ -113,24 +127,30 @@ func (s *Server) nominations(w http.ResponseWriter, r *http.Request) {
 			writeError(w, 429, "wait", "Подождите пару секунд перед следующим голосом")
 			return
 		}
-		n, err := db.CachedNominee(r.Context(), login)
+		n, err := db.Chatter(r.Context(), input.ID)
 		if err != nil {
 			s.internalError(w, err)
 			return
 		}
 		if n.ID == "" {
-			u, err := s.twitch.UserByLogin(r.Context(), login)
-			if err != nil {
-				writeError(w, 502, "twitch", "Не удалось проверить ник в Twitch")
-				return
-			}
-			if u.ID == "" {
-				writeError(w, 400, "unknown", "Такой Twitch-ник не найден")
-				return
-			}
-			n = domain.Nominee{ID: u.ID, Login: u.Login, Avatar: u.AvatarURL}
+			writeError(w, 400, "unknown", "Выберите зрителя из списка")
+			return
 		}
-		if err = db.Nominate(r.Context(), actor.User.ID, key, n); err != nil {
+		streamer := false
+		if strings.EqualFold(actor.User.Login, "ravshann") {
+			channel, err := s.twitch.UserByLogin(r.Context(), "ravshann")
+			if err != nil || channel.ID == "" || actor.User.TwitchID != channel.ID {
+				writeError(w, 503, "identity", "Не удалось подтвердить канал Равшана")
+				return
+			}
+			streamer = true
+		}
+		if n.Avatar == "" {
+			if u, err := s.twitch.UserByLogin(r.Context(), n.Login); err == nil && u.ID == n.ID {
+				n.Avatar = u.AvatarURL
+			}
+		}
+		if err = db.Nominate(r.Context(), actor.User.ID, key, n, streamer); err != nil {
 			s.internalError(w, err)
 			return
 		}
@@ -150,4 +170,27 @@ func (s *Server) nominations(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, map[string]any{"data": data, "mine": mine, "open": s.cfg.NominationsOpen})
+}
+
+func (s *Server) findChatters(w http.ResponseWriter, r *http.Request) {
+	if s.require(w, r, "vote") == nil {
+		return
+	}
+	db, ok := s.store.(nominationStore)
+	if !ok || !s.cfg.NominationsOpen {
+		writeError(w, 403, "closed", "Голосование закрыто")
+		return
+	}
+	prefix := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(r.URL.Query().Get("q"))), "@")
+	if !nomineeLogin.MatchString(prefix) {
+		writeError(w, 400, "invalid", "Введите Twitch-ник")
+		return
+	}
+	items, err := db.FindChatters(r.Context(), prefix)
+	if err != nil {
+		s.internalError(w, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "private, max-age=120")
+	writeJSON(w, 200, map[string]any{"data": items})
 }

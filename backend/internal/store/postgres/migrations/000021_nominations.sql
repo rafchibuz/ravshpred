@@ -36,3 +36,13 @@ BEGIN
 END $$;
 CREATE OR REPLACE TRIGGER recap_2026_vote_changed AFTER INSERT OR UPDATE OR DELETE ON recap_2026_votes
 FOR EACH ROW EXECUTE FUNCTION recap_2026_tally();
+
+CREATE TABLE IF NOT EXISTS recap_2026_choice (
+    category text PRIMARY KEY, voter uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    candidate text NOT NULL REFERENCES recap_2026_profiles(twitch_id)
+);
+
+-- Only the combined annual snapshot participates in autocomplete.
+CREATE INDEX IF NOT EXISTS recap_2026_login_prefix
+    ON twitch_rating_snapshot_entries ((lower(payload->>'login') COLLATE "C"), user_id)
+    WHERE snapshot_key='all:2026';

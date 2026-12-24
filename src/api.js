@@ -411,8 +411,12 @@ export function loadNominations(mine) {
   return request('/year/nominations' + (mine ? '?mine=1' : ''));
 }
 
-export function nominate(key, login) {
-  return request('/year/nominations/' + encodeURIComponent(key), { method: 'PUT', body: { login } });
+export function searchChatters(q, signal) {
+  return request('/year/chatters?q=' + encodeURIComponent(q), { signal }).then(({ data }) => data);
+}
+
+export function nominate(key, id) {
+  return request('/year/nominations/' + encodeURIComponent(key), { method: 'PUT', body: { id } });
 }
 
 export function loadYearClips(channel) {
