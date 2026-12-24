@@ -37,3 +37,16 @@ body:has(.ravshtok-body, .twitch-live-shell, .clip-modal) .snowfall { display: n
 .sidebar .account-card .avatar-fallback, .topbar .user-pill .avatar-fallback { display: grid; flex: none; }
 .sidebar { scrollbar-width: thin; scrollbar-color: #3a3955 transparent; }
 body:has(.upload-preview) .snowfall { display: none; }
+
+@media (min-width:641px) and (max-width:900px) {
+  .sidebar .sidebar-top { padding: 0; justify-content: center; }
+  .sidebar .sidebar-collapse, .sidebar .role-label, .sidebar .logo small, .sidebar .logo span { display: none; }
+  .sidebar .logo, .sidebar.is-collapsed .logo { display: block; margin: -4px 0 17px; }
+  .sidebar .logo::before { content: 'R'; display: grid; place-items: center; width: 36px; height: 36px; color: #d3ecff; background: #31284f; border-radius: 12px; font-size: 22px; font-weight: 900; }
+  .sidebar.is-collapsed .sidebar-top { margin-bottom: 0; }
+  .top-actions .hide-mobile { display: none; }
+}
+@media (max-width:640px) {
+  .sidebar.is-collapsed .side-nav .mobile-primary span, .sidebar.is-collapsed .side-nav .mobile-nav-more span { display: block; }
+  .mobile-extra-nav { max-height: calc(100dvh - 90px); overflow-y: auto; }
+}

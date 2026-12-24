@@ -561,7 +561,8 @@ function Sidebar({ route, navigate, role, unread, actor, castingAccess, collapse
       className={`${route === key || (key === 'vods' && route.startsWith('vod/')) ? 'active' : ''} ${primaryKeys.has(key) ? 'mobile-primary' : 'mobile-secondary'}`}
       onClick={() => go(key)}
       aria-current={route === key ? 'page' : undefined}
-      title={collapsed ? label : undefined}
+      aria-label={label}
+      title={label}
     >
       <Icon size={16} />
       <span>{label}</span>
