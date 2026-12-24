@@ -47,7 +47,7 @@ func (s *Server) uploadTicket(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, err)
 		return
 	}
-	if err = db.ReserveUpload(r.Context(), actor.User.ID, settings.RavshTOKDailyLimit); err != nil {
+	if err = db.ReserveUpload(r.Context(), actor.User.ID, settings.SubmissionDailyLimit); err != nil {
 		s.storeError(w, err)
 		return
 	}
@@ -90,8 +90,8 @@ func (s *Server) submitUpload(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		video, err := s.store.CreateSubmission(r.Context(), store.CreateSubmissionInput{
-			AuthorID: actor.User.ID, ContentKind: "video", SourceType: "short_video", CategoryID: category.ID,
-			Title: input.Title, Comment: input.Comment, ChannelTitle: "RavshTOK", DailyLimit: settings.RavshTOKDailyLimit,
+			AuthorID: actor.User.ID, ContentKind: "video", SourceType: "upload", CategoryID: category.ID,
+			Title: input.Title, Comment: input.Comment, ChannelTitle: "Видео зрителя", DailyLimit: settings.SubmissionDailyLimit,
 			SourceURL:       strings.TrimRight(s.cfg.BaseURL, "/") + "/api/uploads/preview/" + g.ID,
 			DurationSeconds: g.Seconds, Upload: &g,
 		})
@@ -162,5 +162,5 @@ func (s *Server) sharedVideo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "private, no-store")
-	writeJSON(w, 200, map[string]any{"data": map[string]string{"title": item.Title, "author": item.Author.Display, "url": item.PlaybackURL}})
+	writeJSON(w, 200, map[string]any{"data": map[string]string{"title": item.Title, "author": item.Author.Display, "url": item.PlaybackURL, "platform": item.Platform}})
 }

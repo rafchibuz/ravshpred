@@ -399,7 +399,10 @@ const videoSelect = `
 		EXISTS(SELECT 1 FROM streamer_marks sm WHERE sm.submission_id = s.id),
 		COALESCE((SELECT SUM(v.value) FROM votes v WHERE v.submission_id = s.id), 0),
 		COALESCE((SELECT v.value FROM votes v WHERE v.submission_id = s.id AND v.user_id::text = $1), 0),
-		COALESCE(rm.status,''), COALESCE(rm.last_error,''), COALESCE(rm.attempts,0)
+		CASE WHEN rm.expires_at <= now() THEN 'expired' ELSE COALESCE(rm.status,'') END,
+		COALESCE(rm.last_error,''), COALESCE(rm.attempts,0),
+		CASE WHEN s.source_type='upload' AND s.status='approved' AND rm.status='ready'
+			AND rm.expires_at>now() THEN rm.share_code ELSE '' END
 	FROM submissions s
 	JOIN users u ON u.id = s.author_id
 	JOIN categories c ON c.id = s.category_id
@@ -412,6 +415,7 @@ func (s *Store) ListFeed(ctx context.Context, params store.FeedParams) ([]domain
 	query := videoSelect + `
 		WHERE s.status IN ('approved', 'pending', 'rejected') AND s.deleted_at IS NULL
 		  AND s.source_type <> 'short_video'
+		  AND (s.source_type <> 'upload' OR (s.status='approved' AND rm.status='ready' AND rm.expires_at>now()))
 		  AND ($2 = '' OR c.slug = $2)
 		  AND ($3::boolean IS NULL OR EXISTS(SELECT 1 FROM streamer_marks sm WHERE sm.submission_id = s.id) = $3)
 		  AND ($4::timestamptz IS NULL OR (s.created_at, s.id::text) < ($4, $5))
@@ -518,6 +522,9 @@ func (s *Store) ListMine(ctx context.Context, userID string, limit int) ([]domai
 }
 
 func (s *Store) CreateSubmission(ctx context.Context, input store.CreateSubmissionInput) (domain.Video, error) {
+	if (input.SourceType == "upload") != (input.Upload != nil) {
+		return domain.Video{}, store.ErrConflict
+	}
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.Serializable})
 	if err != nil {
 		return domain.Video{}, err
@@ -801,12 +808,7 @@ func (s *Store) UpdateSubmissionContent(ctx context.Context, input store.UpdateS
 		}
 		return domain.Video{}, err
 	}
-	var upload bool
-	if sourceType == "short_video" {
-		if err := tx.QueryRow(ctx, `SELECT platform='upload' FROM ravshtok_media WHERE submission_id=$1`, input.SubmissionID).Scan(&upload); err != nil {
-			return domain.Video{}, err
-		}
-	}
+	upload := sourceType == "upload"
 	if contentKind != "stream_idea" && !upload && sourceType != "youtube" && input.SourceURL == "" {
 		return domain.Video{}, store.ErrConflict
 	}
@@ -825,7 +827,7 @@ func (s *Store) UpdateSubmissionContent(ctx context.Context, input store.UpdateS
 	if command.RowsAffected() != 1 {
 		return domain.Video{}, store.ErrVersionConflict
 	}
-	if sourceType == "short_video" && !upload {
+	if sourceType == "short_video" {
 		platform := "tiktok"
 		if strings.Contains(strings.ToLower(input.SourceURL), "instagram.com") {
 			platform = "instagram"
@@ -1818,7 +1820,7 @@ func scanVideo(row scanner, video *domain.Video) error {
 		&video.Category.ID, &video.Category.Slug, &video.Category.Name, &video.Category.IsSystem,
 		&video.Category.SortOrder, &video.Category.CreatedAt,
 		&video.Watched, &video.Rating, &video.UserVote,
-		&video.RavshTOKStatus, &video.RavshTOKError, &video.RavshTOKAttempts,
+		&video.RavshTOKStatus, &video.RavshTOKError, &video.RavshTOKAttempts, &video.ShareCode,
 	)
 	video.Status = domain.SubmissionStatus(status)
 	video.Author.Role = domain.Role(role)

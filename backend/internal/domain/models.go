@@ -43,6 +43,7 @@ type Category struct {
 }
 
 type Video struct {
+	ShareCode        string           `json:"share_code,omitempty"`
 	ID               string           `json:"id"`
 	YouTubeID        string           `json:"youtube_id"`
 	YouTubeURL       string           `json:"youtube_url"`

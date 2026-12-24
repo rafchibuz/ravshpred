@@ -22,7 +22,7 @@ export function SharedVideo({ code }) {
     sharedVideo(code).then(setClip).catch(() => setError('Видео недоступно или срок хранения истёк.'));
   }, [code]);
   return <main className="shared-page">
-    <a href="/#/ravshtok">RAVSHANN / RavshTOK</a>
+    {clip?.platform === 'upload' ? <a href="/#/community">RAVSHANN / Предложка</a> : <a href="/#/ravshtok">RAVSHANN / RavshTOK</a>}
     {error ? <p role="alert">{error}</p> : !clip ? <p>Загружаем видео…</p> : <>
       <video playsInline controls preload="metadata" src={clip.url} onError={() => setError('Не удалось воспроизвести видео. Обновите страницу.')} />
       <div>

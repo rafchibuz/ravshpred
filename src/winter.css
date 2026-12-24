@@ -36,7 +36,6 @@ body:has(.ravshtok-body, .twitch-live-shell, .clip-modal) .snowfall { display: n
 
 .sidebar .account-card .avatar-fallback, .topbar .user-pill .avatar-fallback { display: grid; flex: none; }
 .sidebar { scrollbar-width: thin; scrollbar-color: #3a3955 transparent; }
-body:has(.upload-preview) .snowfall { display: none; }
 
 @media (min-width:641px) and (max-width:900px) {
   .sidebar .sidebar-top { padding: 0; justify-content: center; }

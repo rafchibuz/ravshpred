@@ -60,6 +60,7 @@ import { CastingReviewersPanel, CastingView } from './CastingView.jsx';
 import './styles.css';
 import './year.css';
 import { SharedVideo, copyClip } from './SharedVideo.jsx';
+import UploadView from './UploadView.jsx';
 import Nominations from './Nominations.jsx';
 import { Winter, WinterScene } from './Winter.jsx';
 import twitchIcon from '../assets/social/twitch.png';
@@ -531,6 +532,7 @@ function Sidebar({ route, navigate, role, unread, actor, castingAccess, collapse
     { key: 'home', label: 'Главная', icon: Home },
     { key: 'year', label: 'ИТОГИ ГОДА', icon: Sparkles },
     { key: 'community', label: 'Предложка', icon: Play },
+    { key: 'upload', label: 'Загрузить файл', icon: Upload },
     { key: 'ravshtok', label: 'RavshTOK', icon: Smartphone },
     { key: 'clips', label: 'Топ клипы', icon: Clapperboard },
     { key: 'vods', label: 'Записи стримов', icon: VideoIcon },
@@ -705,7 +707,7 @@ function Thumb({ video, large = false }) {
           }
         }}
       />}
-      {!isYouTube && <div className={`submission-thumb-symbol ${isIdea ? 'idea' : ''}`}>{isIdea ? <Lightbulb size={large ? 58 : 34} /> : <Link2 size={large ? 58 : 34} />}<strong>{isIdea ? 'ИДЕЯ ДЛЯ СТРИМА' : sourceType === 'short_video' ? 'TIKTOK / REELS' : 'ДРУГАЯ ССЫЛКА'}</strong></div>}
+      {!isYouTube && <div className={`submission-thumb-symbol ${isIdea ? 'idea' : ''}`}>{isIdea ? <Lightbulb size={large ? 58 : 34} /> : sourceType === 'upload' ? <VideoIcon size={large ? 58 : 34} /> : <Link2 size={large ? 58 : 34} />}<strong>{isIdea ? 'ИДЕЯ ДЛЯ СТРИМА' : sourceType === 'upload' ? 'ВИДЕО ЗРИТЕЛЯ' : sourceType === 'short_video' ? 'TIKTOK / REELS' : 'ДРУГАЯ ССЫЛКА'}</strong></div>}
       <div className="thumb-top">
         <span className={`mini-tag status-${status}`}>{STATUS_LABELS[status]?.toUpperCase() || 'ВИДЕО'}</span>
         {video.watched && (
@@ -714,7 +716,7 @@ function Thumb({ video, large = false }) {
           </span>
         )}
       </div>
-      {isYouTube && <span className="duration">{video.duration}</span>}
+      {(isYouTube || sourceType === 'upload') && <span className="duration">{video.duration}</span>}
       {large && !isIdea && (
         <span className="play">
           <Play size={23} fill="white" />
@@ -724,7 +726,16 @@ function Thumb({ video, large = false }) {
   );
 }
 
-function VideoCard({ video, role, onVote, onOpen, onManage, list }) {
+function UploadShare({ video, notify }) {
+  if (video.sourceType !== 'upload') return null;
+  if (video.ravshtokStatus === 'expired') return <small>Срок хранения истёк</small>;
+  if (!video.shareCode || video.status !== 'approved') return null;
+  return <button type="button" className="upload-share" onClick={() => copyClip(video.shareCode, notify)}>
+    <Link2 size={14} /> Скопировать ссылку
+  </button>;
+}
+
+function VideoCard({ video, role, onVote, onOpen, onManage, list, notify }) {
   const totals = voteTotals(video);
   const vote = video.userVote === 1 ? 'up' : video.userVote === -1 ? 'down' : null;
   return (
@@ -754,6 +765,7 @@ function VideoCard({ video, role, onVote, onOpen, onManage, list }) {
         )}
         {video.submitterComment && <p className="viewer-wish"><MessageCircle size={12} /> {video.submitterComment}</p>}
         <div className="metrics">
+          <UploadShare video={video} notify={notify} />
           {(video.sourceType || 'youtube') === 'youtube' && <div className="youtube-metrics" aria-label="Метрики YouTube">
             <span title="Просмотры на YouTube"><Eye size={12} /> {video.views}</span>
             <span title="Лайки на YouTube"><ThumbsUp size={12} /> {video.youtubeLikes ?? '—'}</span>
@@ -1497,14 +1509,14 @@ function TwitchVodView({ videoId, navigate }) {
   </main>;
 }
 
-function Feed({ videos, categories, role, search, onVote, onOpen, navigate, onLogin }) {
+function Feed({ videos, categories, role, search, onVote, onOpen, navigate, onLogin, notify }) {
   const [kind, setKind] = useState('all');
   const [category, setCategory] = useState('Все');
   const [watchedOnly, setWatchedOnly] = useState(false);
   const [visibleStatuses, setVisibleStatuses] = useState(['approved']);
   const [sort, setSort] = useState('Новые');
   const [list, setList] = useState(false);
-  const ordinaryVideos = videos.filter((video) => video.sourceType !== 'short_video');
+  const ordinaryVideos = videos.filter((video) => video.sourceType !== 'short_video' && (video.sourceType !== 'upload' || !!video.shareCode));
   const approved = ordinaryVideos.filter((video) => video.status === 'approved');
   const toggleStatus = (status) => {
     setVisibleStatuses((current) => current.includes(status)
@@ -1543,7 +1555,10 @@ function Feed({ videos, categories, role, search, onVote, onOpen, navigate, onLo
           <h1>Предложка Равшана</h1>
           <p>Предложенные видео сообщества — по умолчанию показаны только одобренные</p>
         </div>
-        <div className="heading-actions">
+        <div className="heading-actions feed-actions">
+          <button className="primary-btn" onClick={() => can(role, 'submit') ? navigate('upload') : onLogin()}>
+            <Plus size={16} /> Загрузить файл
+          </button>
           <button className="ghost-btn" onClick={() => setList((value) => !value)} aria-pressed={list}>
             {list ? <LayoutGrid size={15} /> : <List size={15} />} {list ? 'Плитка' : 'Список'}
           </button>
@@ -1606,7 +1621,7 @@ function Feed({ videos, categories, role, search, onVote, onOpen, navigate, onLo
       <div className="content-grid">
         <section className={`feed-grid ${list ? 'feed-list' : ''}`}>
           {filtered.map((video) => (
-            <VideoCard key={video.id} video={video} role={role} onVote={onVote} onOpen={onOpen} onManage={manageVideo} list={list} />
+            <VideoCard key={video.id} video={video} role={role} onVote={onVote} onOpen={onOpen} onManage={manageVideo} list={list} notify={notify} />
           ))}
           {!filtered.length && (
             <div className="empty-state">
@@ -1622,7 +1637,7 @@ function Feed({ videos, categories, role, search, onVote, onOpen, navigate, onLo
             <div className="promo-content">
               <span className="eyebrow">КАК ЭТО РАБОТАЕТ</span>
               <h3>Предлагайте — Равшан смотрит</h3>
-              <p>Зрители отправляют YouTube-ссылки, а модераторы допускают безопасные ролики в ленту.</p>
+              <p>Пришлите ссылку или загрузите видео. После одобрения оно появится в ленте.</p>
               <button className="primary-btn" onClick={() => can(role, 'submit') ? navigate('submit') : onLogin()}>
                 {can(role, 'submit') ? 'Предложить' : 'Войти через Twitch'} <ArrowUpRight size={15} />
               </button>
@@ -1914,20 +1929,6 @@ function SubmitView({ state, actor, navigate, notify, onSubmit }) {
   const [sentId, setSentId] = useState(null);
   const isIdea = contentKind === 'stream_idea';
   const isRavshTOK = contentKind === 'short_video';
-  const [enabled, setEnabled] = useState(false);
-  const [fileMode, setFileMode] = useState(false);
-  const [file, setFile] = useState(null);
-  const [preview, setPreview] = useState('');
-  const [progress, setProgress] = useState(0);
-  const [receipt, setReceipt] = useState('');
-  const [tooLong, setTooLong] = useState(false);
-  useEffect(() => { api.uploadsEnabled().then(setEnabled).catch(() => {}); }, []);
-  useEffect(() => {
-    if (!file) return;
-    const objectUrl = URL.createObjectURL(file);
-    setPreview(objectUrl);
-    return () => URL.revokeObjectURL(objectUrl);
-  }, [file]);
   const dailyLimit = isRavshTOK ? state.settings.ravshtokDailyLimit : state.settings.dailyLimit;
   const countedVideos = state.videos.filter((video) => isRavshTOK ? video.sourceType === 'short_video' : video.sourceType !== 'short_video');
   const count = recentSubmissionCount(countedVideos, actor.id);
@@ -1940,27 +1941,18 @@ function SubmitView({ state, actor, navigate, notify, onSubmit }) {
     event.preventDefault();
     setError('');
     if (!isIdea && sourceType === 'youtube' && !youtubeId) return setError('Проверьте ссылку: нужен корректный URL YouTube.');
-    if (fileMode && (!file || file.size > 200 * 1024 * 1024 || !file.size)) return setError('Выберите видео до 200 МБ.');
-    if (fileMode && tooLong) return setError('Длительность видео не должна превышать 3 минуты.');
-    if (!fileMode && !isIdea && sourceType !== 'youtube' && !/^https?:\/\//i.test(url.trim())) return setError('Добавьте корректную ссылку.');
-    if (isRavshTOK && !fileMode && isTikTokPhotoURL(url)) return setError('Фотопосты TikTok пока не поддерживаются — сейчас можно отправить видео TikTok или Reels.');
-    if (isRavshTOK && !fileMode && !isSupportedRavshTOKURL(url)) return setError('Нужна ссылка на конкретное видео TikTok или Instagram Reels.');
+    if (!isIdea && sourceType !== 'youtube' && !/^https?:\/\//i.test(url.trim())) return setError('Добавьте корректную ссылку.');
+    if (isRavshTOK &&  isTikTokPhotoURL(url)) return setError('Фотопосты TikTok пока не поддерживаются — сейчас можно отправить видео TikTok или Reels.');
+    if (isRavshTOK &&  !isSupportedRavshTOKURL(url)) return setError('Нужна ссылка на конкретное видео TikTok или Instagram Reels.');
     if ((isIdea || sourceType !== 'youtube') && !title.trim()) return setError('Добавьте название предложения.');
     if (!isIdea && !isRavshTOK && !category) return setError('Выберите категорию.');
     if (trailerCategory && !/^https:\/\/(?:www\.)?kinopoisk\.ru\//i.test(movie.url.trim())) return setError('Для фильма добавьте корректную ссылку на Кинопоиск.');
-    if (isDuplicate(state.videos, youtubeId)) return setError('Это видео уже есть в предложке.');
+    if (youtubeId && isDuplicate(state.videos, youtubeId)) return setError('Это видео уже есть в предложке.');
     if (count >= dailyLimit) return setError(`Достигнут лимит: ${dailyLimit} отправки за 24 часа.`);
     setSubmitting(true);
     try {
       if (comment.trim().length > state.settings.commentLimit) return setError(`Пожелание должно занимать не более ${state.settings.commentLimit} символов.`);
-      let proof = '';
-      if (fileMode) {
-        setProgress(0);
-        proof = receipt || await api.uploadFile(file, setProgress);
-        setReceipt(proof);
-      }
       const video = await onSubmit({
-        receipt: proof,
         contentKind: isIdea ? 'stream_idea' : 'video',
         sourceType: isIdea ? 'idea' : sourceType,
         url: isIdea ? '' : url,
@@ -1985,12 +1977,15 @@ function SubmitView({ state, actor, navigate, notify, onSubmit }) {
           <div><div className="eyebrow">НОВОЕ ПРЕДЛОЖЕНИЕ</div><h1>Что хотите предложить?</h1><p>Выберите раздел — дальше откроются только нужные поля.</p></div>
           <button className="ghost-btn" onClick={() => navigate('community')}>Назад в предложку</button>
         </section>
-        <section className="submission-kind-picker">
+        <section className="submission-kind-picker with-upload">
           <button className="submission-kind-card" onClick={() => { setContentKind('video'); setSourceType('youtube'); }}>
             <Play size={30} /><span>ВИДЕО</span><strong>YouTube или другая ссылка</strong><small>Предложите обычное видео, трейлер, фильм или другой материал.</small>
           </button>
+          <button className="submission-kind-card file" onClick={() => navigate('upload')}>
+            <Plus size={30} /><span>ВИДЕО</span><strong>Загрузить файл</strong><small>До 200 МБ и 3 минут. После одобрения появится короткая ссылка для чата.</small>
+          </button>
           <button className="submission-kind-card ravshtok" onClick={() => { setContentKind('short_video'); setSourceType('short_video'); }}>
-            <Smartphone size={30} /><span>RAVSHTOK</span><strong>{enabled ? 'TikTok, Reels или свой файл' : 'TikTok или Reels'}</strong><small>Ролик пройдёт модерацию и появится прямо в вертикальной ленте.</small>
+            <Smartphone size={30} /><span>RAVSHTOK</span><strong>TikTok или Reels</strong><small>Ролик пройдёт модерацию и появится прямо в вертикальной ленте.</small>
           </button>
           <button className="submission-kind-card idea" onClick={() => setContentKind('stream_idea')}>
             <Lightbulb size={30} /><span>ИДЕЯ ДЛЯ СТРИМА</span><strong>Тема, рубрика, челлендж или формат</strong><small>Опишите идею — она появится в отдельном разделе предложки.</small>
@@ -2026,7 +2021,7 @@ function SubmitView({ state, actor, navigate, notify, onSubmit }) {
         <div>
           <div className="eyebrow">НОВАЯ ОТПРАВКА</div>
           <h1>{isIdea ? 'Предложить идею для стрима' : isRavshTOK ? 'Добавить ролик в RavshTOK' : 'Предложить видео'}</h1>
-          <p>{isIdea ? 'Опишите идею — пользователи смогут увидеть и оценить её в предложке' : isRavshTOK ? 'После модерации ролик появится в ленте. Ссылку можно будет скопировать и отправить в чат.' : 'Выберите источник, категорию и прикрепите ссылку'}</p>
+          <p>{isIdea ? 'Опишите идею — пользователи смогут увидеть и оценить её в предложке' : isRavshTOK ? 'Вставьте ссылку на TikTok или Instagram Reels. После модерации ролик появится в RavshTOK.' : 'Выберите источник, категорию и прикрепите ссылку'}</p>
         </div>
         <button className="ghost-btn" onClick={() => navigate('community')}>Назад к ленте</button>
       </section>
@@ -2041,15 +2036,12 @@ function SubmitView({ state, actor, navigate, notify, onSubmit }) {
               <Clock3 size={14} /> {count} из {dailyLimit} за 24 часа
             </span>
           </div>
-          {isRavshTOK && enabled && <div className="source-type-picker">
-            {['TikTok / Reels', 'Свой файл'].map((name, i) => <button key={name} type="button" disabled={submitting}
-              className={fileMode === !!i ? 'selected' : ''} onClick={() => { setFileMode(!!i); setError(''); if (!i) { setFile(null); setPreview(''); setReceipt(''); setTooLong(false); } }}>{name}</button>)}
-          </div>}
           {!isIdea && !isRavshTOK && <div className="source-type-picker" role="group" aria-label="Источник видео">
             {[
               ['youtube', 'YouTube'],
               ['external', 'Другая ссылка'],
             ].map(([value, label]) => <button type="button" key={value} className={sourceType === value ? 'selected' : ''} onClick={() => { setSourceType(value); setUrl(''); }}>{label}</button>)}
+            <button type="button" onClick={() => navigate('upload')}><Plus size={14} /> Загрузить файл</button>
           </div>}
           {!isIdea && !isRavshTOK && <label>
             Категория
@@ -2073,21 +2065,10 @@ function SubmitView({ state, actor, navigate, notify, onSubmit }) {
             </div>
           ) : (
             <>
-              {sourceType !== 'youtube' && <label>Название видео<input value={title} maxLength={160} onChange={(event) => setTitle(event.target.value)} placeholder={fileMode ? "Короткое название ролика" : "Коротко опишите, что находится по ссылке"} /></label>}
-              {fileMode ? <label className="upload-file">Выберите видео
-                <input type="file" accept=".mp4,.mov,.webm,.mkv" disabled={submitting} onChange={(e) => {
-                  const picked = e.target.files[0];
-                  setReceipt(''); setTooLong(false); setProgress(0); setFile(null); setPreview(''); setError('');
-                  if (!picked) return;
-                  if (picked.size > 200 * 1024 * 1024) return setError('Файл больше 200 МБ');
-                  setFile(picked);
-                  if (!title) setTitle(picked.name.replace(/\.[^.]*$/, '').slice(0, 160));
-                }} />
-                <small>MP4, MOV, WebM или MKV · до 200 МБ и 3 минут · хранение 30 дней с загрузки</small>
-                {submitting && <><progress max="100" value={progress} /><small aria-live="polite">{progress < 100 ? 'Загрузка ' + progress + '%' : 'Обрабатываем видео…'}</small></>}
-              </label> : <label>Ссылка на видео
+              {sourceType !== 'youtube' && <label>Название видео<input value={title} maxLength={160} onChange={(event) => setTitle(event.target.value)} placeholder="Коротко опишите, что находится по ссылке" /></label>}
+              <label>Ссылка на видео
                 <input value={url} onChange={(event) => setUrl(event.target.value)} placeholder={sourceType === 'youtube' ? 'https://www.youtube.com/watch?v=...' : sourceType === 'short_video' ? 'https://www.tiktok.com/... или https://www.instagram.com/reel/...' : 'Ссылка на файлообменник или другой сайт'} inputMode="url" />
-              </label>}
+              </label>
             </>
           )}
           <label>
@@ -2114,23 +2095,18 @@ function SubmitView({ state, actor, navigate, notify, onSubmit }) {
             {submitting ? 'Отправляем…' : isRavshTOK ? 'Отправить в RavshTOK' : 'Проверить и отправить'} <ArrowUpRight size={15} />
           </button>
           <p className="form-note">
-            <ShieldCheck size={14} /> {fileMode ? 'Оставьте страницу открытой до окончания обработки.' : 'Перед отправкой проверим формат и суточный лимит.'}
+            <ShieldCheck size={14} /> Перед отправкой проверим формат и суточный лимит.
           </p>
         </section>
         <section className="preview-panel panel">
           <div className="panel-head">
             <div>
               <span className="panel-kicker">ПРЕДПРОСМОТР</span>
-              <h2>{fileMode ? 'Ваш ролик' : 'Проверка ссылки'}</h2>
+              <h2>Проверка ссылки</h2>
             </div>
           </div>
           <div className={`preview-placeholder ${!isIdea && url && sourceType === 'youtube' && !youtubeId ? 'invalid' : ''}`}>
-            {fileMode ? (preview ? <video className="upload-preview" src={preview} controls playsInline preload="metadata"
-              onLoadedMetadata={(e) => {
-                const long = Number.isFinite(e.target.duration) && e.target.duration > 180;
-                setTooLong(long);
-                if (long) setError('Длительность видео не должна превышать 3 минуты.');
-              }} /> : <span>Выберите видео для просмотра</span>) : isIdea ? (
+            {isIdea ? (
               <><Lightbulb size={28} /><strong>{title || 'Ваша идея для стрима'}</strong><span>{comment || 'Добавьте описание, чтобы идея была понятнее'}</span></>
             ) : youtubeId ? (
               <>
@@ -2148,9 +2124,9 @@ function SubmitView({ state, actor, navigate, notify, onSubmit }) {
           </div>
           <div className="rules">
             <h3>Перед отправкой</h3>
-            <p><Check size={14} /> {fileMode ? 'После одобрения ролик будет доступен всем' : isIdea ? 'Сформулируйте понятное название идеи' : 'Ссылка должна открываться без специального доступа'}</p>
+            <p><Check size={14} /> {isIdea ? 'Сформулируйте понятное название идеи' : 'Ссылка должна открываться без специального доступа'}</p>
             <p><Check size={14} /> Предложение сначала проверит модератор</p>
-            {isRavshTOK && <p><Check size={14} /> Длительность ролика — не более {fileMode ? '3 минут' : '1 минуты 30 секунд'}</p>}
+            {isRavshTOK && <p><Check size={14} /> Длительность ролика — не более 1 минуты 30 секунд</p>}
             <p><Check size={14} /> Максимум {dailyLimit} {isRavshTOK ? 'роликов RavshTOK' : 'предложений'} за 24 часа</p>
           </div>
         </section>
@@ -2159,7 +2135,7 @@ function SubmitView({ state, actor, navigate, notify, onSubmit }) {
   );
 }
 
-function ProfileView({ videos, actor, navigate }) {
+function ProfileView({ videos, actor, navigate, notify }) {
   const [filter, setFilter] = useState('all');
   const own = videos.filter((video) => video.authorId === actor.id);
   const filtered = filter === 'all' ? own : own.filter((video) => video.status === filter);
@@ -2206,6 +2182,7 @@ function ProfileView({ videos, actor, navigate }) {
             <span className={`status ${video.status}`}>{STATUS_LABELS[video.status]}{video.watched && <small>{video.contentKind === 'stream_idea' ? 'Реализовано' : 'Отсмотрено'}</small>}</span>
             <div className="submission-decision">
               <span className="decision">{profileDecisionText(video)}</span>
+              <UploadShare video={video} notify={notify} />
               {video.sourceType === 'short_video' && <RavshTOKMediaState video={video} detailed />}
             </div>
           </div>
@@ -2341,7 +2318,7 @@ function ModeratorContentEditor({ video, onSave, notify }) {
     <section className="moderator-content-editor">
       <div><span className="panel-kicker">СОДЕРЖИМОЕ ПРЕДЛОЖЕНИЯ</span><small>Модератор может исправить название, описание и внешнюю ссылку</small></div>
       <label>Название<input maxLength={160} value={content.title} onChange={(event) => setContent({ ...content, title: event.target.value })} /></label>
-      {!isIdea && !video.sourceUrl?.includes('/api/uploads/preview/') && <label>Ссылка на источник<input type="url" disabled={isYouTube} value={content.sourceUrl} onChange={(event) => setContent({ ...content, sourceUrl: event.target.value })} /><small>{isYouTube ? 'YouTube-ссылка связана с полученными метаданными и не изменяется.' : 'Можно исправить ошибочную ссылку пользователя.'}</small></label>}
+      {!isIdea && video.sourceType !== 'upload' && <label>Ссылка на источник<input type="url" disabled={isYouTube} value={content.sourceUrl} onChange={(event) => setContent({ ...content, sourceUrl: event.target.value })} /><small>{isYouTube ? 'YouTube-ссылка связана с полученными метаданными и не изменяется.' : 'Можно исправить ошибочную ссылку пользователя.'}</small></label>}
       <label>{isIdea ? 'Описание идеи' : 'Пожелание пользователя'}<textarea maxLength={500} value={content.comment} onChange={(event) => setContent({ ...content, comment: event.target.value })} /></label>
       <button className="outline-btn" disabled={saving || !content.title.trim()} onClick={async () => {
         setSaving(true);
@@ -2497,7 +2474,7 @@ function ModerationView({ state, role, onDecision, onWatched, onDelete, onCatego
               <p>«{selected.submitterComment || 'Комментарий не оставлен'}»</p>
               <div className="meta-grid">
                 {selected.sourceType !== 'short_video' && <span>Категория <b>{selected.category}</b></span>}
-                <span>Тип <b>{selected.contentKind === 'stream_idea' ? 'Идея для стрима' : selected.sourceType === 'short_video' ? 'RavshTOK' : selected.sourceType === 'external' ? 'Другая ссылка' : 'YouTube'}</b></span>
+                <span>Тип <b>{selected.contentKind === 'stream_idea' ? 'Идея для стрима' : selected.sourceType === 'upload' ? 'Файл зрителя' : selected.sourceType === 'short_video' ? 'RavshTOK' : selected.sourceType === 'external' ? 'Другая ссылка' : 'YouTube'}</b></span>
                 {selected.contentKind !== 'stream_idea' && <span>Источник <b>{selected.channel}{selected.sourceType === 'youtube' ? ` · ${selected.views} просмотров` : ''}</b></span>}
                 <span>Отправитель <b>{selected.author}</b></span>
                 {selected.sourceType === 'short_video' && <span>Просмотры на сайте <b>{selected.views === '—' ? '0' : selected.views}</b></span>}
@@ -3218,10 +3195,10 @@ function RavshTOKView({ actor, role, onLogin, notify }) {
   return (
     <main className="ravshtok-page">
       <header className="ravshtok-toolbar">
-        <div className="ravshtok-brand"><Smartphone size={18} /><span><b>RavshTOK</b><small>Видео сообщества</small></span></div>
+        <div className="ravshtok-brand"><Smartphone size={18} /><span><b>RavshTOK</b><small>TikTok и Reels</small></span></div>
         <div className="ravshtok-filters" aria-label="Фильтры RavshTOK">
           <div>{[['new', 'Новые'], ['watched', 'Отсмотренные'], ['all', 'Все']].map(([value, label]) => <button key={value} className={mode === value ? 'selected' : ''} onClick={() => { if (!actor && value !== 'all') onLogin(); else setMode(value); }}>{label}</button>)}</div>
-          <select value={platform} onChange={(event) => setPlatform(event.target.value)} aria-label="Площадка"><option value="all">Все площадки</option><option value="tiktok">TikTok</option><option value="instagram">Reels</option><option value="upload">От зрителей</option></select>
+          <select value={platform} onChange={(event) => setPlatform(event.target.value)} aria-label="Площадка"><option value="all">Все площадки</option><option value="tiktok">TikTok</option><option value="instagram">Reels</option></select>
         </div>
       </header>
 
@@ -3252,11 +3229,11 @@ function RavshTOKView({ actor, role, onLogin, notify }) {
               {failedMedia.has(item.id) && <div className="ravshtok-media-error"><span>Видео не загрузилось</span><button onClick={() => { setFailedMedia((current) => { const next = new Set(current); next.delete(item.id); return next; }); videoRefs.current.get(item.id)?.load(); }}>Повторить</button></div>}
               <div className="ravshtok-shade" />
               <div className="ravshtok-copy">
-                <div className="ravshtok-author"><Avatar small src={item.author.avatarUrl} name={item.author.name} /><b>{item.author.name}</b><span>{item.platform === 'upload' ? 'ВИДЕО' : item.platform === 'instagram' ? 'REELS' : 'TIKTOK'}</span>{(item.userViewed || item.streamerWatched) && <em>Уже смотрели</em>}</div>
+                <div className="ravshtok-author"><Avatar small src={item.author.avatarUrl} name={item.author.name} /><b>{item.author.name}</b><span>{item.platform === 'instagram' ? 'REELS' : 'TIKTOK'}</span>{(item.userViewed || item.streamerWatched) && <em>Уже смотрели</em>}</div>
                 <h1>{item.title}</h1>
                 <span className="ravshtok-view-count" title="Просмотры авторизованных зрителей на сайте"><Eye size={13} /> Просмотры: {item.views} · зрители: {item.uniqueViewers}</span>
                 {item.description && <p>{item.description}</p>}
-                {item.platform !== 'upload' && <a href={item.sourceUrl} target="_blank" rel="noreferrer">Открыть оригинал <ExternalLink size={13} /></a>}
+                <a href={item.sourceUrl} target="_blank" rel="noreferrer">Открыть оригинал <ExternalLink size={13} /></a>
               </div>
               <div className="ravshtok-actions">
                 {item.shareCode && <button title="Скопировать ссылку" aria-label="Скопировать ссылку" onClick={() => copyClip(item.shareCode, notify)}><Link2 size={20} /></button>}
@@ -3649,7 +3626,7 @@ function App() {
     }
   };
   const openVideo = (video) => {
-    const target = video.sourceUrl || video.youtubeUrl;
+    const target = video.shareCode ? `/${video.shareCode}` : video.sourceUrl || video.youtubeUrl;
     if (target) window.open(target, '_blank', 'noopener,noreferrer');
   };
   const openAuth = () => setAuthOpen(true);
@@ -3693,14 +3670,14 @@ function App() {
   };
   const submitVideo = async ({ receipt, contentKind, sourceType, url, title, category, comment, movie }) => {
     const categoryRecord = state.categoryRecords?.find((item) => item.name === category);
-    if (!apiReady || !categoryRecord) throw new Error('API пока недоступен — повторите через несколько секунд');
+    if (!apiReady || (!receipt && !categoryRecord)) throw new Error('API пока недоступен — повторите через несколько секунд');
     const video = await api.createSubmission({
       receipt: receipt || undefined,
       content_kind: contentKind,
       source_type: sourceType,
       url,
       title,
-      category_id: categoryRecord.id,
+      category_id: categoryRecord?.id,
       comment,
       kinopoisk_url: movie?.url?.trim() || '',
       movie_title: movie?.title?.trim() || '',
@@ -3834,11 +3811,12 @@ function App() {
   else if (route === 'rating') page = <ViewerRatingView actor={sessionUser} role={role} onLogin={openAuth} />;
   else if (route === 'casting') page = sessionUser?.casting_access ? <CastingView notify={notify} canManage={role === 'owner'} /> : <AccessDenied role={role} onAccess={openAuth} />;
   else if (route.startsWith('vod/')) page = <TwitchVodView videoId={route.slice(4)} navigate={navigate} />;
-  else if (route === 'community' || route === 'feed') page = <Feed videos={state.videos} categories={state.categories} role={role} search={search} onVote={vote} onOpen={openVideo} navigate={navigate} onLogin={openAuth} />;
+  else if (route === 'community' || route === 'feed') page = <Feed videos={state.videos} categories={state.categories} role={role} search={search} onVote={vote} onOpen={openVideo} navigate={navigate} onLogin={openAuth} notify={notify} />;
   else if (route === 'news') page = <NewsView posts={state.news} role={role} actor={actor} onLogin={openAuth} onCreatePost={createNewsPost} onDeletePost={deleteNewsPost} onCreateComment={createNewsComment} onDeleteComment={deleteNewsComment} notify={notify} />;
   else if (route === 'unban') page = can(role, 'view_profile') ? <UnbanAppealsView actor={actor} notify={notify} /> : <AccessDenied role={role} onAccess={openAuth} />;
+  else if (route === 'upload') page = can(role, 'submit') ? <UploadView navigate={navigate} onSubmit={submitVideo} commentLimit={state.settings.commentLimit} /> : <AccessDenied role={role} onAccess={openAuth} />;
   else if (route === 'submit') page = can(role, 'submit') ? <SubmitView state={state} actor={actor} navigate={navigate} notify={notify} onSubmit={submitVideo} /> : <AccessDenied role={role} onAccess={openAuth} />;
-  else if (route === 'profile') page = can(role, 'view_profile') ? <ProfileView videos={state.videos} actor={actor} navigate={navigate} /> : <AccessDenied role={role} onAccess={openAuth} />;
+  else if (route === 'profile') page = can(role, 'view_profile') ? <ProfileView videos={state.videos} actor={actor} navigate={navigate} notify={notify} /> : <AccessDenied role={role} onAccess={openAuth} />;
   else if (route === 'notifications') page = can(role, 'view_profile') ? <NotificationView notifications={state.notifications} markAllRead={markAllNotifications} markRead={markNotification} /> : <AccessDenied role={role} onAccess={openAuth} />;
   else if (route === 'moderation') page = can(role, 'moderate') ? <ModerationView state={state} role={role} onDecision={decide} onWatched={toggleWatched} onDelete={deleteVideo} onCategoryChange={changeVideoCategory} onContentUpdate={updateSubmissionContent} onMovieUpdate={updateMovieMetadata} notify={notify} /> : <AccessDenied role={role} onAccess={openAuth} />;
   else if (route === 'unban-moderation') page = can(role, 'moderate') ? <UnbanModerationView notify={notify} /> : <AccessDenied role={role} onAccess={openAuth} />;

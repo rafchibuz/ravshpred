@@ -67,7 +67,7 @@ func TestUploadReceipt(t *testing.T) {
 	if submit(other) != 400 || db.createdInput != nil {
 		t.Fatal("wrong owner")
 	}
-	if submit(g) != 201 || db.createdInput.Upload.ID != g.ID || db.createdInput.SourceType != "short_video" {
+	if submit(g) != 201 || db.createdInput.Upload.ID != g.ID || db.createdInput.SourceType != "upload" || db.createdInput.DailyLimit != 5 {
 		t.Fatal("valid upload rejected")
 	}
 }

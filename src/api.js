@@ -64,6 +64,7 @@ export function normalizeVideo(video) {
     sourceUrl: video.source_url || video.youtube_url || '',
     contentKind: video.content_kind || 'video',
     sourceType: video.source_type || 'youtube',
+    shareCode: video.share_code || '',
     thumbnailUrl: video.thumbnail_url,
     title: video.title,
     channel: video.channel_title,

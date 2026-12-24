@@ -28,7 +28,7 @@ func (s *Store) ListRavshTOK(ctx context.Context, params store.RavshTOKParams) (
 	rows, err := s.pool.Query(ctx, `
 		SELECT
 			s.id::text,s.title,s.submitter_comment,s.source_url,rm.platform,rm.status,
-			rm.share_code,rm.external_id,rm.media_path,rm.poster_path,rm.duration_seconds,rm.width,rm.height,
+			rm.share_code,rm.media_path,rm.poster_path,rm.duration_seconds,rm.width,rm.height,
 			COALESCE(v.likes,0),COALESCE(v.dislikes,0),COALESCE(uv.value,0),
 			COALESCE(views.total,0),COALESCE(views.unique_viewers,0),
 			rv.user_id IS NOT NULL,sm.submission_id IS NOT NULL,
@@ -50,7 +50,7 @@ func (s *Store) ListRavshTOK(ctx context.Context, params store.RavshTOKParams) (
 			FROM ravshtok_views WHERE submission_id=s.id
 		) views ON true
 		WHERE s.status='approved' AND s.deleted_at IS NULL AND s.source_type='short_video'
-		  AND rm.status='ready' AND (rm.expires_at IS NULL OR rm.expires_at>now())
+		  AND rm.platform IN ('instagram','tiktok') AND rm.status='ready' AND (rm.expires_at IS NULL OR rm.expires_at>now())
 		  AND NOT (s.id::text = ANY($8::text[]))
 		  AND ($2='all' OR rm.platform=$2)
 		  AND (
@@ -76,7 +76,7 @@ func (s *Store) ListRavshTOK(ctx context.Context, params store.RavshTOKParams) (
 		var role string
 		if err := rows.Scan(
 			&item.ID, &item.Title, &item.Description, &item.SourceURL, &item.Platform, &item.MediaStatus,
-			&item.ShareCode, &item.ObjectID, &mediaPath, &posterPath, &item.DurationSeconds, &item.Width, &item.Height,
+			&item.ShareCode, &mediaPath, &posterPath, &item.DurationSeconds, &item.Width, &item.Height,
 			&item.Likes, &item.Dislikes, &item.UserVote, &item.Views, &item.UniqueViewers, &item.UserViewed, &item.StreamerWatched,
 			&item.Author.ID, &item.Author.TwitchID, &item.Author.Login, &item.Author.Display,
 			&item.Author.AvatarURL, &role, &item.Author.CreatedAt, &item.CreatedAt,
@@ -105,7 +105,7 @@ func (s *Store) ListRavshTOK(ctx context.Context, params store.RavshTOKParams) (
 			SELECT id FROM unnest($1::text[]) AS known(id)
 			WHERE NOT EXISTS (
 				SELECT 1 FROM submissions s JOIN ravshtok_media rm ON rm.submission_id=s.id
-				WHERE s.id::text=known.id AND s.deleted_at IS NULL AND s.status='approved' AND rm.status='ready' AND (rm.expires_at IS NULL OR rm.expires_at>now())
+				WHERE s.id::text=known.id AND s.source_type='short_video' AND s.deleted_at IS NULL AND s.status='approved' AND rm.status='ready' AND (rm.expires_at IS NULL OR rm.expires_at>now())
 			)`, params.ExcludeIDs)
 		if err != nil {
 			return domain.RavshTOKFeed{}, err

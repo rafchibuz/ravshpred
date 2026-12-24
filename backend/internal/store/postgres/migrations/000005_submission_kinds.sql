@@ -7,7 +7,7 @@ UPDATE submissions SET source_url = youtube_url WHERE source_url = '';
 ALTER TABLE submissions DROP CONSTRAINT IF EXISTS submissions_content_kind_check;
 ALTER TABLE submissions ADD CONSTRAINT submissions_content_kind_check CHECK (content_kind IN ('video', 'stream_idea'));
 ALTER TABLE submissions DROP CONSTRAINT IF EXISTS submissions_source_type_check;
-ALTER TABLE submissions ADD CONSTRAINT submissions_source_type_check CHECK (source_type IN ('youtube', 'short_video', 'external', 'idea'));
+ALTER TABLE submissions ADD CONSTRAINT submissions_source_type_check CHECK (source_type IN ('youtube', 'short_video', 'upload', 'external', 'idea'));
 
 DROP INDEX IF EXISTS submissions_youtube_active_idx;
 CREATE UNIQUE INDEX submissions_youtube_active_idx

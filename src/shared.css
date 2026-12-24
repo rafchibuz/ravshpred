@@ -4,8 +4,3 @@
 .shared-page > div { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: center; }
 .shared-page h1 { font-size: 20px; overflow-wrap: anywhere; margin: 0 0 6px; }
 .shared-page span { color: #b6b5c8; }
-.preview-placeholder .upload-preview { width: 100%; max-height: 310px; }
-.form-panel .upload-file { border: 1px dashed #7b60ac; background: #211b32; padding: 18px; border-radius: 12px; }
-.upload-file input { width: 100%; min-width: 0; }
-.upload-file small { color: #c5bcd9; }
-.upload-file progress { width: 100%; accent-color: #bca3ff; }

@@ -26,7 +26,7 @@ func (s *Store) ReserveUpload(ctx context.Context, user string, limit int) error
 	}
 	tag, err := tx.Exec(ctx, `INSERT INTO ravshtok_upload_tickets(author) SELECT $1::uuid
  WHERE (SELECT count(*) FROM ravshtok_upload_tickets WHERE author=$1::uuid)<$2
- AND (SELECT count(*) FROM submissions WHERE author_id=$1::uuid AND source_type='short_video'
+ AND (SELECT count(*) FROM submissions WHERE author_id=$1::uuid AND source_type<>'short_video'
  AND created_at>=now()-interval '24 hours' AND deleted_at IS NULL)<$3`, user, limit*2, limit)
 	if err != nil {
 		return err

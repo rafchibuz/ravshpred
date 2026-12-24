@@ -908,7 +908,7 @@ func (s *Server) ravshTOKFeed(w http.ResponseWriter, r *http.Request) {
 	if platform == "" {
 		platform = "all"
 	}
-	if platform != "all" && platform != "upload" && platform != "tiktok" && platform != "instagram" {
+	if platform != "all" && platform != "tiktok" && platform != "instagram" {
 		writeError(w, http.StatusBadRequest, "invalid_platform", "Неизвестная площадка RavshTOK")
 		return
 	}
@@ -953,11 +953,6 @@ func (s *Server) ravshTOKFeed(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.internalError(w, err)
 		return
-	}
-	for i := range result.Items {
-		if result.Items[i].Platform == "upload" {
-			result.Items[i].PlaybackURL = s.playback(result.Items[i].ObjectID)
-		}
 	}
 	w.Header().Set("Cache-Control", "private, no-store")
 	writeJSON(w, http.StatusOK, map[string]any{"data": result})

@@ -15,3 +15,8 @@ CREATE TABLE IF NOT EXISTS ravshtok_upload_tickets (
 );
 CREATE INDEX IF NOT EXISTS ravshtok_tickets_author ON ravshtok_upload_tickets(author,issued_at);
 CREATE INDEX IF NOT EXISTS ravshtok_tickets_time ON ravshtok_upload_tickets(issued_at);
+
+-- Preserve approval, expiry, votes and existing short links on upgrade.
+UPDATE submissions s SET source_type='upload', channel_title='Видео зрителя'
+FROM ravshtok_media rm
+WHERE rm.submission_id=s.id AND rm.platform='upload' AND s.source_type='short_video';
