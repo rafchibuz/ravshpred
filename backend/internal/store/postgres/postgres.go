@@ -166,6 +166,10 @@ func New(ctx context.Context, databaseURL string) (*Store, error) {
 		pool.Close()
 		return nil, fmt.Errorf("apply rating formula v2: %w", err)
 	}
+	if _, err := pool.Exec(ctx, nominationsSchema); err != nil {
+		pool.Close()
+		return nil, fmt.Errorf("apply nominations: %w", err)
+	}
 	return result, nil
 }
 

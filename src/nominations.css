@@ -1,0 +1,12 @@
+.ballot-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,360px),1fr)); gap: 16px; }
+.ballot { display: flex; flex-direction: column; gap: 16px; background: linear-gradient(145deg,#222135,#15151e); border: 1px solid #393951; border-radius: 16px; padding: 20px; }
+.ballot h2 { margin: 0 0 6px; font-size: 20px; }
+.ballot-note, .ballot small { color: #b6b5c8; font-size: 13px; }
+.ballot form { margin-top: auto; display: flex; gap: 6px; }
+.ballot input { min-width: 0; flex: 1; }
+.nominee { width: 100%; padding: 9px 5px; background: transparent; display: grid; align-items: center; grid-template-columns: 32px 1fr auto 56px; gap: 8px; border-radius: 8px; font-size: 13px; text-align: right; }
+.nominee:disabled { cursor: default; }
+.nominee[aria-pressed=true], .nominee:hover:enabled { background: #373253; }
+.nominee img, .nominee b { display: grid; place-items: center; border-radius: 50%; width: 32px; height: 32px; background: #51477a; }
+.nominee span { min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.nominee i { display: block; height: 4px; background: linear-gradient(90deg,#bd92ff,#98e4ff); border-radius: 4px; margin-top: 6px; }

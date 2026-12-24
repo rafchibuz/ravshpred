@@ -373,6 +373,14 @@ export function loadStreamer() {
   return request('/streamer').then((payload) => payload.data || null);
 }
 
+export function loadNominations(mine) {
+  return request('/year/nominations' + (mine ? '?mine=1' : ''));
+}
+
+export function nominate(key, login) {
+  return request('/year/nominations/' + encodeURIComponent(key), { method: 'PUT', body: { login } });
+}
+
 export function loadYearClips(channel) {
   return request('/year/clips/' + encodeURIComponent(channel)).then(({ data }) => data);
 }

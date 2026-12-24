@@ -59,6 +59,7 @@ import * as api from './api.js';
 import { CastingReviewersPanel, CastingView } from './CastingView.jsx';
 import './styles.css';
 import './year.css';
+import Nominations from './Nominations.jsx';
 import { Winter, WinterScene } from './Winter.jsx';
 import twitchIcon from '../assets/social/twitch.png';
 import telegramIcon from '../assets/social/telegram.png';
@@ -1125,10 +1126,11 @@ function YearReview({ actor, onLogin }) {
       <h1>ИТОГИ ГОДА <span>2026</span></h1>
     </header>
     <nav className="year-tabs" aria-label="Итоги года">
-      {[['clips', 'Топ клипов'], ['rating', 'Рейтинг зрителей']].map(([key, title]) =>
+      {[['clips', 'Топ клипов'], ['rating', 'Рейтинг зрителей'], ['nominations', 'Номинации']].map(([key, title]) =>
         <button key={key} aria-pressed={tab === key} onClick={() => setTab(key)}>{title}</button>)}
     </nav>
     {tab === 'clips' && <YearClips />}
+    {tab === 'nominations' && <Nominations key={actor?.id} actor={actor} onLogin={onLogin} />}
     {tab === 'rating' && <ViewerRatingView annual actor={actor} onLogin={onLogin} />}
   </main>;
 }

@@ -8,6 +8,7 @@ import (
 )
 
 type Config struct {
+	NominationsOpen        bool
 	Address                string
 	BaseURL                string
 	FrontendURL            string
@@ -28,6 +29,7 @@ type Config struct {
 
 func Load() (Config, error) {
 	cfg := Config{
+		NominationsOpen:        os.Getenv("NOMINATIONS_OPEN") == "true",
 		Address:                env("API_ADDRESS", ":8080"),
 		BaseURL:                env("APP_BASE_URL", "http://localhost:8080"),
 		FrontendURL:            env("FRONTEND_URL", "http://localhost:5173"),

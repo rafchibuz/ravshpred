@@ -380,6 +380,23 @@ func (c *Client) VideosByLogin(ctx context.Context, login string) ([]Video, erro
 	return result, nil
 }
 
+func (c *Client) UserByLogin(ctx context.Context, login string) (User, error) {
+	get, err := c.appHelix(ctx)
+	if err != nil {
+		return User{}, err
+	}
+	var response struct {
+		Data []User `json:"data"`
+	}
+	if err = get("https://api.twitch.tv/helix/users?login="+url.QueryEscape(login), &response); err != nil {
+		return User{}, err
+	}
+	if len(response.Data) == 0 {
+		return User{}, nil
+	}
+	return response.Data[0], nil
+}
+
 func (c *Client) VideoByID(ctx context.Context, id string) (Video, error) {
 	get, err := c.appHelix(ctx)
 	if err != nil {

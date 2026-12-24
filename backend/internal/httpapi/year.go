@@ -12,13 +12,16 @@ import (
 )
 
 type yearCache struct {
-	mu    sync.RWMutex
-	clips map[string][]twitch.Clip
+	ballots ballotCache
+	mu      sync.RWMutex
+	clips   map[string][]twitch.Clip
 }
 
 var yearChannels = []string{"ravshann", "steel", "renatko"}
 
 func (s *Server) yearRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/year/nominations", s.nominations)
+	mux.HandleFunc("PUT /api/year/nominations/{category}", s.nominations)
 	mux.HandleFunc("GET /api/year/rating", s.yearRating)
 	mux.HandleFunc("GET /api/year/clips/{channel}", s.yearClips)
 }
