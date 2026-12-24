@@ -229,7 +229,7 @@ export function loadNotifications() {
 
 export function loadViewerRating(channel = 'all', period = '30d') {
   const query = new URLSearchParams({ channel, period });
-  return request(`/rating?${query}`).then((payload) => payload.data);
+  return request(period === '2026' ? '/year/rating' : `/rating?${query}`).then((payload) => payload.data);
 }
 
 export function loadCasting() {

@@ -8,6 +8,10 @@ import (
 )
 
 func (s *Store) ViewerRating(ctx context.Context, channels []string, since *time.Time, lastStream bool, meTwitchID string, limit int) (domain.ViewerRating, error) {
+	return s.viewerRatingBetween(ctx, channels, since, nil, lastStream, meTwitchID, limit)
+}
+
+func (s *Store) viewerRatingBetween(ctx context.Context, channels []string, since, until *time.Time, lastStream bool, meTwitchID string, limit int) (domain.ViewerRating, error) {
 	if limit < 0 {
 		limit = 100
 	}
@@ -29,9 +33,10 @@ func (s *Store) ViewerRating(ctx context.Context, channels []string, since *time
 		FROM twitch_rating_streams s
 		WHERE channel_login = ANY($1) AND observed_live
 		  AND started_at >= COALESCE($2::timestamptz, '-infinity'::timestamptz)
+		  AND started_at < COALESCE($4::timestamptz, 'infinity'::timestamptz)
 		  AND (NOT $3 OR (s.channel_login, s.id) IN (SELECT channel_login, id FROM target_stream))
 	`
-	if err := s.pool.QueryRow(ctx, statsSQL, channels, since, lastStream).Scan(&result.CollectionStartedAt, &result.StreamCount); err != nil {
+	if err := s.pool.QueryRow(ctx, statsSQL, channels, since, lastStream, until).Scan(&result.CollectionStartedAt, &result.StreamCount); err != nil {
 		return domain.ViewerRating{}, err
 	}
 
@@ -47,6 +52,7 @@ func (s *Store) ViewerRating(ctx context.Context, channels []string, since *time
 			WHERE s.channel_login = ANY($1)
 			  AND observed_live
 			  AND s.started_at >= COALESCE($2::timestamptz, '-infinity'::timestamptz)
+			  AND s.started_at < COALESCE($4::timestamptz, 'infinity'::timestamptz)
 			  AND (NOT $3 OR (s.channel_login, s.id) IN (SELECT channel_login, id FROM target_stream))
 		), qualifying AS (
 			SELECT m.*, m.channel_login || ':' || m.stream_id AS stream_key,
@@ -55,6 +61,7 @@ func (s *Store) ViewerRating(ctx context.Context, channels []string, since *time
 			JOIN selected_streams s ON s.channel_login = m.channel_login AND s.id = m.stream_id
 			WHERE m.channel_login = ANY($1)
 			  AND m.sent_at >= COALESCE($2::timestamptz, '-infinity'::timestamptz)
+			  AND m.sent_at < COALESCE($4::timestamptz, 'infinity'::timestamptz)
 			  AND NOT m.is_command AND NOT m.is_duplicate
 			  AND (m.text_length >= 2 OR m.is_emote_only)
 		), latest_users AS (
@@ -123,7 +130,7 @@ func (s *Store) ViewerRating(ctx context.Context, channels []string, since *time
 		       coverage, active_days, active_weeks, last_activity, stream_count
 		FROM ranked ORDER BY rank
 	`
-	rows, err := s.pool.Query(ctx, ratingSQL, channels, since, lastStream)
+	rows, err := s.pool.Query(ctx, ratingSQL, channels, since, lastStream, until)
 	if err != nil {
 		return domain.ViewerRating{}, err
 	}

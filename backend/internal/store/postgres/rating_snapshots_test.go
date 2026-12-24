@@ -61,6 +61,9 @@ func TestRatingSnapshotsPersonalPlaceAndRollback(t *testing.T) {
 func TestPendingRatingSnapshotJobsSkipIdleAndTargetChangedChannel(t *testing.T) {
 	s := testDatabase(t)
 	ctx := context.Background()
+	if err := s.publishRatingSnapshot(ctx, "all:2026", domain.ViewerRating{Channel: "all", Period: "2026", GeneratedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
 	for _, period := range ratingSnapshotPeriods {
 		for _, channel := range ratingSnapshotChannels {
 			value := domain.ViewerRating{Channel: channel, Period: period, GeneratedAt: time.Now()}

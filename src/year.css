@@ -2,6 +2,9 @@
 .year-hero h1 { margin: 8px 0 0; font-size: clamp(32px, 5vw, 78px); line-height: 1; letter-spacing: -.055em; font-weight: 900; }
 .year-hero h1 span { color: #ffe09f; }
 .year-hero .eyebrow { color: #cbd9ff; letter-spacing: .22em; }
+.year-rating-summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.year-rating-summary p, .year-rating-summary small { margin: 4px 0; color: #b6b5c8; font-size: 13px; }
+.year-rating-summary .rating-summary span { font-size: 12px; color: #b6b5c8; }
 .year-tabs, .year-channels { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0; align-items: center; }
 .year-tabs { border-bottom: 1px solid #353348; gap: 22px; margin-top: 12px; }
 .year-tabs button { font-size: 15px; padding: 14px 0; background: none; font-weight: 700; color: #aaa7be; border-bottom: 2px solid transparent; }

@@ -67,6 +67,10 @@ func (s *Store) ReadRatingSnapshot(ctx context.Context, channel, period, userID 
 	if result.Me != nil && result.Me.AvatarURL == "" {
 		result.Me.AvatarURL = avatars[result.Me.TwitchID]
 	}
+	if period == "2026" {
+		result.Stale = recapDue(result.GeneratedAt, time.Now())
+		return result, nil
+	}
 	sourceUpdatedAt, err := s.ratingSourceUpdatedAt(ctx, channel)
 	if err != nil {
 		return result, err
@@ -317,6 +321,15 @@ func ratingSnapshotNeedsRefresh(period string, generatedAt time.Time, exists boo
 	return !exists || sourceUpdatedAt.After(generatedAt)
 }
 
+// Publish once per Moscow calendar day and once more after year's end.
+func recapDue(generated, now time.Time) bool {
+	start, end := domain.RecapWindow()
+	if now.Before(start) || !generated.Before(end) {
+		return false
+	}
+	return !now.Before(end) || generated.In(domain.Moscow).Format(time.DateOnly) != now.In(domain.Moscow).Format(time.DateOnly)
+}
+
 // pendingRatingSnapshotJobs compares compact source watermarks with persisted
 // snapshots. Live chat invalidates only the shorter visible periods and each one is
 // rebuilt at most once per live interval. Offline lifecycle changes still
@@ -337,6 +350,7 @@ func (s *Store) pendingRatingSnapshotJobs(ctx context.Context, state ratingSnaps
 			keys = append(keys, channel+":"+period)
 		}
 	}
+	keys = append(keys, "all:2026")
 	generated := make(map[string]time.Time, len(keys))
 	rows, err := s.pool.Query(ctx, `SELECT key,generated_at FROM twitch_rating_snapshots WHERE key=ANY($1)`, keys)
 	if err != nil {
@@ -356,6 +370,9 @@ func (s *Store) pendingRatingSnapshotJobs(ctx context.Context, state ratingSnaps
 	}
 
 	jobs := make([]ratingSnapshotJob, 0, len(keys))
+	if recapDue(generated["all:2026"], now) {
+		jobs = append(jobs, ratingSnapshotJob{channel: "all", period: "2026"})
+	}
 	for _, period := range ratingSnapshotPeriods {
 		for _, channel := range ratingSnapshotChannels {
 			key := channel + ":" + period
@@ -419,7 +436,7 @@ func (s *Store) RunRatingSnapshots(ctx context.Context, logger *slog.Logger) {
 				logger.Info("rating snapshot batch paused", "reason", reason)
 				break
 			}
-			if state.activeStream && !ratingSnapshotLivePeriod(job.period) {
+			if state.activeStream && job.period != "2026" && !ratingSnapshotLivePeriod(job.period) {
 				logger.Debug("rating snapshot job skipped after stream started", "channel", job.channel, "period", job.period)
 				continue
 			}
@@ -478,7 +495,13 @@ func (s *Store) refreshRatingSnapshot(ctx context.Context, channel, period strin
 	if channel != "all" {
 		channels = []string{channel}
 	}
-	result, err := s.ViewerRating(ctx, channels, snapshotSince(period, time.Now().UTC()), period == "last_stream", "", 0)
+	since := snapshotSince(period, time.Now().UTC())
+	var until *time.Time
+	if period == "2026" {
+		start, end := domain.RecapWindow()
+		since, until = &start, &end
+	}
+	result, err := s.viewerRatingBetween(ctx, channels, since, until, period == "last_stream", "", 0)
 	if err != nil {
 		return fmt.Errorf("calculate snapshot: %w", err)
 	}

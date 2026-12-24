@@ -1125,10 +1125,11 @@ function YearReview({ actor, onLogin }) {
       <h1>ИТОГИ ГОДА <span>2026</span></h1>
     </header>
     <nav className="year-tabs" aria-label="Итоги года">
-      {[['clips', 'Топ клипов']].map(([key, title]) =>
+      {[['clips', 'Топ клипов'], ['rating', 'Рейтинг зрителей']].map(([key, title]) =>
         <button key={key} aria-pressed={tab === key} onClick={() => setTab(key)}>{title}</button>)}
     </nav>
     {tab === 'clips' && <YearClips />}
+    {tab === 'rating' && <ViewerRatingView annual actor={actor} onLogin={onLogin} />}
   </main>;
 }
 
@@ -3261,9 +3262,10 @@ function RatingAvatar({ entry, fallbackUrl = '' }) {
   return <span>{(entry.display_name || entry.login || '?')[0].toUpperCase()}</span>;
 }
 
-function ViewerRatingView({ actor, role, onLogin }) {
+function ViewerRatingView({ actor, role, onLogin, annual = false }) {
+  const Container = annual ? 'section' : 'main';
   const [channel, setChannel] = useState('all');
-  const [period, setPeriod] = useState('30d');
+  const [period, setPeriod] = useState(annual ? '2026' : '30d');
   const [rating, setRating] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -3302,13 +3304,24 @@ function ViewerRatingView({ actor, role, onLogin }) {
         .finally(() => { inFlight = false; if (active) setLoading(false); });
     };
     refresh(true);
-    const timer = window.setInterval(() => refresh(false), 60000);
+    const timer = window.setInterval(() => {
+      if (!annual || ratingResultsRef.current.get(cacheKey)?.preparing || Date.now() - lastCheck >= 3600000) {
+        if (!document.hidden) lastCheck = Date.now();
+        refresh(false);
+      }
+    }, 60000);
+    let lastCheck = Date.now();
     return () => { active = false; window.clearInterval(timer); };
   }, [channel, period, actor?.id]);
 
   const leaders = rating?.items?.slice(0, 3) || [];
   const collectorActive = rating?.collectors?.some((item) => item.status === 'connected');
-  return <main className="main-content rating-page">
+  return <Container className={annual ? 'rating-page' : 'main-content rating-page'}>
+    {annual ? <div className="year-rating-summary panel">
+      <div><strong>RavshanN и ravshanbtw</strong><p>Общий рейтинг за 2026 год · обновляется ежедневно</p>
+        {rating?.collection_started_at && <small>Первый учтённый эфир — {new Date(rating.collection_started_at).toLocaleDateString('ru-RU', { timeZone: 'Europe/Moscow' })}</small>}</div>
+      {rating && <div className="rating-summary"><b>{rating.participant_count}</b><span>участников</span><b>{rating.stream_count}</b><span>стримов</span></div>}
+    </div> : <>
     <section className="page-heading rating-heading">
       <div>
         <span className="eyebrow"><Trophy size={13} /> ЗРИТЕЛИ РАВШАНА</span>
@@ -3324,7 +3337,8 @@ function ViewerRatingView({ actor, role, onLogin }) {
       <div className="rating-summary"><b>{rating?.participant_count || 0}</b><span>участников</span><b>{rating?.stream_count || 0}</b><span>стримов</span></div>
     </section>
 
-    <details className="rating-rules panel" open>
+    </>}
+    <details className="rating-rules panel" open={!annual}>
       <summary><span><ShieldCheck size={16} /> Как считается рейтинг</span><small>Правила одинаковы для обычных зрителей, VIP и модераторов</small></summary>
       <div className="rating-rule-grid">
         <article><strong>30%</strong><div><b>Участие в эфирах</b><span>Чем больше стримов вы посетили активно, тем выше результат.</span></div></article>
@@ -3378,7 +3392,7 @@ function ViewerRatingView({ actor, role, onLogin }) {
 
     {!actor && !loading && <section className="rating-login panel"><div><b>Хотите увидеть своё место?</b><span>Войдите через Twitch — сайт сопоставит аккаунт с активностью в чате.</span></div><button className="twitch-btn" onClick={onLogin}>Войти через Twitch</button></section>}
     {role === 'owner' && rating && <section className="rating-owner panel"><div className="rating-owner-head"><div><span className="eyebrow">СБОР ДАННЫХ</span><h2>Подключение Twitch</h2></div><button className="ghost-btn" onClick={() => window.location.assign('/api/owner/rating/connect')}>{collectorActive ? 'Переподключить' : 'Подключить сбор'}</button></div><div className="rating-collector-list">{rating.collectors.map((collector) => <div key={collector.channel}><i className={collector.status === 'connected' ? 'is-live' : ''} /><span><b>{collector.channel === 'ravshann' ? 'RavshanN' : 'ravshanbtw'}</b><small>{collector.status === 'connected' ? `Подключено${collector.collector_user ? ` через @${collector.collector_user}` : ''}` : 'Ожидает подключения'}</small>{collector.last_error && <em>{collector.last_error}</em>}</span><time>{collector.last_event_at ? `Последнее событие ${new Date(collector.last_event_at).toLocaleString('ru-RU')}` : 'Событий пока нет'}</time></div>)}</div></section>}
-  </main>;
+  </Container>;
 }
 
 function App() {

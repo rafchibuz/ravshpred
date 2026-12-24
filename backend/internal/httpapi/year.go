@@ -19,7 +19,27 @@ type yearCache struct {
 var yearChannels = []string{"ravshann", "steel", "renatko"}
 
 func (s *Server) yearRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/year/rating", s.yearRating)
 	mux.HandleFunc("GET /api/year/clips/{channel}", s.yearClips)
+}
+
+func (s *Server) yearRating(w http.ResponseWriter, r *http.Request) {
+	snapshots, ok := s.store.(ratingSnapshots)
+	if !ok {
+		writeError(w, 503, "pending", "Рейтинг пока недоступен")
+		return
+	}
+	id := ""
+	if actor, err := s.actor(r); err == nil && actor != nil {
+		id = actor.User.TwitchID
+	}
+	result, err := snapshots.ReadRatingSnapshot(r.Context(), "all", "2026", id)
+	if err != nil {
+		s.internalError(w, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	writeJSON(w, 200, map[string]any{"data": result})
 }
 
 func rankedClips(items []twitch.Clip) []twitch.Clip {
