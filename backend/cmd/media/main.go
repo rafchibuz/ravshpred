@@ -170,6 +170,7 @@ func (h host) upload(w http.ResponseWriter, r *http.Request) {
 		"-map", "0:V:0", "-map", "0:a:0?", "-map_metadata", "-1", "-map_chapters", "-1", "-t", "181",
 		"-vf", "scale=w='min(iw,1280)':h='min(ih,1280)':force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2,fps=30",
 		"-c:v", "libx264", "-pix_fmt", "yuv420p", "-threads", "2", "-preset", "veryfast", "-crf", "23", "-maxrate", "5M", "-bufsize", "10M", "-c:a", "aac", "-ac", "2", "-b:a", "128k", "-movflags", "+faststart", "-f", "mp4", out)
+	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "SystemRoot=" + os.Getenv("SystemRoot")}
 	if err := cmd.Run(); err != nil {
 		http.Error(w, "Не удалось обработать видео", 422)
 		return
@@ -198,8 +199,10 @@ func probe(ctx context.Context, path string) (float64, error) {
 		Streams []struct{ Width, Height int }
 		Format  struct{ Duration string }
 	}
-	output, err := exec.CommandContext(ctx, "ffprobe", "-v", "error", "-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,webm",
-		"-select_streams", "V:0", "-show_entries", "stream=width,height:format=duration", "-of", "json", path).Output()
+	cmd := exec.CommandContext(ctx, "ffprobe", "-v", "error", "-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,webm",
+		"-select_streams", "V:0", "-show_entries", "stream=width,height:format=duration", "-of", "json", path)
+	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "SystemRoot=" + os.Getenv("SystemRoot")}
+	output, err := cmd.Output()
 	if err != nil || json.Unmarshal(output, &data) != nil || len(data.Streams) != 1 {
 		return 0, errors.New("bad video")
 	}

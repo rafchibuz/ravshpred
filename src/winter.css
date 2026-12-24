@@ -33,3 +33,7 @@ body:has(.ravshtok-body, .twitch-live-shell, .clip-modal) .snowfall { display: n
   .topbar .top-actions { flex-shrink: 0; }
   .stream-offline .winter-scene { width: 160%; left: -60%; }
 }
+
+.sidebar .account-card .avatar-fallback, .topbar .user-pill .avatar-fallback { display: grid; flex: none; }
+.sidebar { scrollbar-width: thin; scrollbar-color: #3a3955 transparent; }
+body:has(.upload-preview) .snowfall { display: none; }

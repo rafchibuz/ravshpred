@@ -60,7 +60,8 @@ func (s *Store) Nominate(ctx context.Context, voter, key string, n domain.Nomine
 	}
 	if _, err = tx.Exec(ctx, `INSERT INTO recap_2026_profiles(twitch_id,login,avatar) VALUES($1,$2,$3)
  ON CONFLICT(twitch_id) DO UPDATE SET login=excluded.login,avatar=excluded.avatar,updated_at=now()
- WHERE recap_2026_profiles.updated_at<=now()-interval '24 hours' OR recap_2026_profiles.login<>excluded.login`, n.ID, n.Login, n.Avatar); err != nil {
+ WHERE recap_2026_profiles.updated_at<=now()-interval '24 hours' OR recap_2026_profiles.login<>excluded.login
+ OR (recap_2026_profiles.avatar='' AND excluded.avatar<>'')`, n.ID, n.Login, n.Avatar); err != nil {
 		return err
 	}
 	if streamer {

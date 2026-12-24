@@ -119,7 +119,13 @@ function ChatterPicker({ title, vote, busy, saving }) {
         aria-autocomplete="list" aria-label={title + ' — Twitch-ник'} autoComplete="off"
         maxLength={26} placeholder="Найти чаттера" value={text} disabled={saving}
         onFocus={() => setActive(true)}
-        onChange={(e) => { setChosen(null); setActive(true); setText(e.target.value); setItems([]); }}
+        onChange={(e) => {
+          const value = e.target.value;
+          if (query !== value.trim().replace(/^@/, '').toLowerCase()) setItems([]);
+          setChosen(null);
+          setActive(true);
+          setText(value);
+        }}
         onKeyDown={(e) => {
           if (e.key === 'Escape') setActive(false);
           if (!expanded || !items.length) return;

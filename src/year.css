@@ -23,3 +23,10 @@
   .year-hero { padding-bottom: 48px; }
   .year-hero h1 span { display: block; }
 }
+
+.year-hero .winter-scene { mask-image: linear-gradient(90deg, #0003, #0005 50%, #000 78%); }
+.year-hero h1 { letter-spacing: -.035em; word-spacing: .035em; text-shadow: 0 2px 12px #17173566; }
+.year-hero .eyebrow { color: #e2ebff; }
+.year-page .rating-login .twitch-btn { font-size: 12px; padding: 0 14px; }
+.year-page .rating-login { flex-wrap: wrap; }
+.year-page .year-rank { z-index: 1; pointer-events: none; }

@@ -1021,8 +1021,8 @@ function TwitchClipModal({ clip, onClose }) {
 function TwitchClipCard({ clip, onOpen, compact = false, rank }) {
   return <button className={`clip-card ${compact ? 'is-compact' : ''}`} onClick={() => onOpen(clip)} aria-label={`Смотреть клип «${clip.title}»`}>
     <div className="clip-thumbnail">
-      {rank && <b className="year-rank">#{rank}</b>}
       <img src={clip.thumbnail_url} alt="" loading="lazy" />
+      {rank && <b className="year-rank">#{rank}</b>}
       <span className="clip-play"><Play size={22} fill="currentColor" /></span>
       <span className="clip-duration">{Number(clip.duration || 0).toFixed(1).replace('.0', '')} с</span>
       <span className="clip-views"><Eye size={12} /> {Number(clip.view_count || 0).toLocaleString('ru-RU')}</span>
@@ -2042,7 +2042,7 @@ function SubmitView({ state, actor, navigate, notify, onSubmit }) {
           </div>
           {isRavshTOK && enabled && <div className="source-type-picker">
             {['TikTok / Reels', 'Свой файл'].map((name, i) => <button key={name} type="button" disabled={submitting}
-              className={fileMode === !!i ? 'selected' : ''} onClick={() => { setFileMode(!!i); setError(''); }}>{name}</button>)}
+              className={fileMode === !!i ? 'selected' : ''} onClick={() => { setFileMode(!!i); setError(''); if (!i) { setFile(null); setPreview(''); setReceipt(''); setTooLong(false); } }}>{name}</button>)}
           </div>}
           {!isIdea && !isRavshTOK && <div className="source-type-picker" role="group" aria-label="Источник видео">
             {[
@@ -2072,7 +2072,7 @@ function SubmitView({ state, actor, navigate, notify, onSubmit }) {
             </div>
           ) : (
             <>
-              {sourceType !== 'youtube' && <label>Название видео<input value={title} maxLength={160} onChange={(event) => setTitle(event.target.value)} placeholder="Коротко опишите, что находится по ссылке" /></label>}
+              {sourceType !== 'youtube' && <label>Название видео<input value={title} maxLength={160} onChange={(event) => setTitle(event.target.value)} placeholder={fileMode ? "Короткое название ролика" : "Коротко опишите, что находится по ссылке"} /></label>}
               {fileMode ? <label className="upload-file">Выберите видео
                 <input type="file" accept=".mp4,.mov,.webm,.mkv" disabled={submitting} onChange={(e) => {
                   const picked = e.target.files[0];
@@ -2113,7 +2113,7 @@ function SubmitView({ state, actor, navigate, notify, onSubmit }) {
             {submitting ? 'Отправляем…' : isRavshTOK ? 'Отправить в RavshTOK' : 'Проверить и отправить'} <ArrowUpRight size={15} />
           </button>
           <p className="form-note">
-            <ShieldCheck size={14} /> Локальная версия проверяет формат, дубликаты и суточный лимит.
+            <ShieldCheck size={14} /> {fileMode ? 'Оставьте страницу открытой до окончания обработки.' : 'Перед отправкой проверим формат и суточный лимит.'}
           </p>
         </section>
         <section className="preview-panel panel">
@@ -3426,7 +3426,7 @@ function ViewerRatingView({ actor, role, onLogin, annual = false }) {
     </section>}
 
     {!loading && rating?.items?.length > 0 && <section className="rating-table panel">
-      <div className="rating-table-head"><div><span className="eyebrow">ТОП ЗРИТЕЛЕЙ</span><h2>Первые 100 мест</h2></div><span className="rating-realtime"><i /> {rating?.preparing ? 'Готовим первый расчёт — обновим автоматически' : rating?.generated_at ? `Расчёт: ${new Date(rating.generated_at).toLocaleString('ru-RU')}${rating.stale ? ' · показываем сохранённый результат' : ''}` : 'Проверяем обновления раз в минуту'}</span></div>
+      <div className="rating-table-head"><div><span className="eyebrow">ТОП ЗРИТЕЛЕЙ</span><h2>Первые 100 мест</h2></div><span className="rating-realtime"><i /> {rating?.preparing ? 'Готовим первый расчёт — обновим автоматически' : rating?.generated_at ? `Расчёт: ${new Date(rating.generated_at).toLocaleString('ru-RU')}${rating.stale ? ' · показываем сохранённый результат' : ''}` : annual ? 'Обновление раз в сутки' : 'Проверяем обновления раз в минуту'}</span></div>
       <div className="rating-row rating-columns"><span>Место</span><span>Зритель</span><span>Роль</span><span>Эфиры</span><span>Дни</span><span>Засчитано</span><span>Баллы</span></div>
       {rating.items.map((entry) => <div className={`rating-row ${rating.me?.twitch_id === entry.twitch_id ? 'is-me' : ''} ${movements[entry.twitch_id] ? 'rank-changed' : ''}`} key={entry.twitch_id}>
         <strong className="rating-rank">#{entry.rank}{movements[entry.twitch_id] > 0 && <small className="rank-up"><ArrowUp size={11} />{movements[entry.twitch_id]}</small>}{movements[entry.twitch_id] < 0 && <small className="rank-down"><ArrowDown size={11} />{Math.abs(movements[entry.twitch_id])}</small>}</strong>
