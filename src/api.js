@@ -215,6 +215,8 @@ export async function loadWorkspace(role) {
   return result;
 }
 
+export const uploadHistory = offset => request('/owner/uploads?offset=' + offset);
+export const setUploadBlock = (user, blocked) => request('/owner/uploads/' + encodeURIComponent(user), { method: 'PUT', body: { blocked } });
 export const uploadsEnabled = () => request('/uploads').then((r) => !!r.enabled);
 export const sharedVideo = (code) => request('/shared/' + code).then((r) => r.data);
 

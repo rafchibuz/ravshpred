@@ -20,3 +20,6 @@ CREATE INDEX IF NOT EXISTS ravshtok_tickets_time ON ravshtok_upload_tickets(issu
 UPDATE submissions s SET source_type='upload', channel_title='Видео зрителя'
 FROM ravshtok_media rm
 WHERE rm.submission_id=s.id AND rm.platform='upload' AND s.source_type='short_video';
+
+CREATE TABLE IF NOT EXISTS upload_blocks (author uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE);
+CREATE INDEX IF NOT EXISTS upload_history ON submissions(created_at DESC,id DESC) WHERE source_type='upload';

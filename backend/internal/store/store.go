@@ -11,6 +11,7 @@ import (
 )
 
 var (
+	ErrUploadBlocked   = errors.New("upload blocked")
 	ErrNotFound        = errors.New("not found")
 	ErrConflict        = errors.New("conflict")
 	ErrDailyLimit      = errors.New("daily submission limit reached")

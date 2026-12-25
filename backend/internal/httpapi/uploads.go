@@ -2,8 +2,10 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -22,6 +24,8 @@ func (s *Server) uploadRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/uploads", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]bool{"enabled": s.mediaEnabled()})
 	})
+	mux.HandleFunc("GET /api/owner/uploads", s.manageUploads)
+	mux.HandleFunc("PUT /api/owner/uploads/{user}", s.manageUploads)
 	mux.HandleFunc("POST /api/uploads/ticket", s.uploadTicket)
 	mux.HandleFunc("POST /api/uploads/submit", s.submitUpload)
 	mux.HandleFunc("GET /api/uploads/preview/{id}", s.previewUpload)
@@ -48,7 +52,7 @@ func (s *Server) uploadTicket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err = db.ReserveUpload(r.Context(), actor.User.ID, settings.SubmissionDailyLimit); err != nil {
-		s.storeError(w, err)
+		s.uploadError(w, err)
 		return
 	}
 	token := media.Sign(s.cfg.MediaSecret, media.Grant{Action: "upload", ID: randomToken(16), Owner: actor.User.ID, Expires: time.Now().Add(30 * time.Minute).Unix()})
@@ -96,7 +100,7 @@ func (s *Server) submitUpload(w http.ResponseWriter, r *http.Request) {
 			DurationSeconds: g.Seconds, Upload: &g,
 		})
 		if err != nil {
-			s.storeError(w, err)
+			s.uploadError(w, err)
 			return
 		}
 		writeJSON(w, 201, map[string]any{"data": video})
@@ -163,4 +167,60 @@ func (s *Server) sharedVideo(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "private, no-store")
 	writeJSON(w, 200, map[string]any{"data": map[string]string{"title": item.Title, "author": item.Author.Display, "url": item.PlaybackURL, "platform": item.Platform}})
+}
+
+type uploadManager interface {
+	UploadHistory(context.Context, int) ([]domain.UploadRecord, error)
+	SetUploadBlock(context.Context, string, string, bool) error
+}
+
+func (s *Server) manageUploads(w http.ResponseWriter, r *http.Request) {
+	actor := s.require(w, r, "manage")
+	if actor == nil {
+		return
+	}
+	db, ok := s.store.(uploadManager)
+	if !ok {
+		w.WriteHeader(503)
+		return
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	if r.Method == "PUT" {
+		var input struct {
+			Blocked *bool `json:"blocked"`
+		}
+		if !decodeJSON(w, r, &input) {
+			return
+		}
+		user := r.PathValue("user")
+		if input.Blocked == nil || len(user) != 36 {
+			writeError(w, 400, "invalid", "Проверьте параметры")
+			return
+		}
+		if err := db.SetUploadBlock(r.Context(), actor.User.ID, user, *input.Blocked); err != nil {
+			s.storeError(w, err)
+			return
+		}
+		w.WriteHeader(204)
+		return
+	}
+	offset, err := strconv.Atoi(r.URL.Query().Get("offset"))
+	if r.URL.Query().Get("offset") != "" && (err != nil || offset < 0) {
+		writeError(w, 400, "invalid", "Неверная страница")
+		return
+	}
+	items, err := db.UploadHistory(r.Context(), offset)
+	if err != nil {
+		s.internalError(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"data": items[:min(30, len(items))], "more": len(items) > 30})
+}
+
+func (s *Server) uploadError(w http.ResponseWriter, err error) {
+	if errors.Is(err, store.ErrUploadBlocked) {
+		writeError(w, 403, "upload_blocked", "Администратор ограничил загрузку файлов для вашей учётной записи")
+		return
+	}
+	s.storeError(w, err)
 }

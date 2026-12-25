@@ -566,6 +566,12 @@ func (s *Store) CreateSubmission(ctx context.Context, input store.CreateSubmissi
 		return domain.Video{}, err
 	}
 	if upload := input.Upload; upload != nil {
+		if err = checkUploadAccess(ctx, tx, input.AuthorID); err != nil {
+			return domain.Video{}, err
+		}
+		if _, err = tx.Exec(ctx, "UPDATE submissions SET status='approved' WHERE id=$1", id); err != nil {
+			return domain.Video{}, err
+		}
 		_, err := tx.Exec(ctx, `
 			INSERT INTO ravshtok_media(submission_id,platform,external_id,status,duration_seconds,size_bytes,ready_at,expires_at)
 			VALUES($1,'upload',$2,'ready',$3,$4,to_timestamp($5),to_timestamp($5)+interval '720 hours')`,

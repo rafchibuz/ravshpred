@@ -60,6 +60,7 @@ import { CastingReviewersPanel, CastingView } from './CastingView.jsx';
 import './styles.css';
 import './year.css';
 import { SharedVideo, copyClip } from './SharedVideo.jsx';
+import UploadHistory from './UploadHistory.jsx';
 import UploadView from './UploadView.jsx';
 import Nominations from './Nominations.jsx';
 import { Winter, WinterScene } from './Winter.jsx';
@@ -1637,7 +1638,7 @@ function Feed({ videos, categories, role, search, onVote, onOpen, navigate, onLo
             <div className="promo-content">
               <span className="eyebrow">КАК ЭТО РАБОТАЕТ</span>
               <h3>Предлагайте — Равшан смотрит</h3>
-              <p>Пришлите ссылку или загрузите видео. После одобрения оно появится в ленте.</p>
+              <p>Файлы публикуются сразу, предложения по ссылке проходят модерацию.</p>
               <button className="primary-btn" onClick={() => can(role, 'submit') ? navigate('submit') : onLogin()}>
                 {can(role, 'submit') ? 'Предложить' : 'Войти через Twitch'} <ArrowUpRight size={15} />
               </button>
@@ -1982,7 +1983,7 @@ function SubmitView({ state, actor, navigate, notify, onSubmit }) {
             <Play size={30} /><span>ВИДЕО</span><strong>YouTube или другая ссылка</strong><small>Предложите обычное видео, трейлер, фильм или другой материал.</small>
           </button>
           <button className="submission-kind-card file" onClick={() => navigate('upload')}>
-            <Plus size={30} /><span>ВИДЕО</span><strong>Загрузить файл</strong><small>До 200 МБ и 3 минут. После одобрения появится короткая ссылка для чата.</small>
+            <Plus size={30} /><span>ВИДЕО</span><strong>Загрузить файл</strong><small>До 200 МБ и 3 минут. Сразу получите короткую ссылку для чата.</small>
           </button>
           <button className="submission-kind-card ravshtok" onClick={() => { setContentKind('short_video'); setSourceType('short_video'); }}>
             <Smartphone size={30} /><span>RAVSHTOK</span><strong>TikTok или Reels</strong><small>Ролик пройдёт модерацию и появится прямо в вертикальной ленте.</small>
@@ -2779,6 +2780,7 @@ function OwnerView({ state, setState, notify, onAddCategory, onDeleteCategory, o
         <div><b className="amber-text">{state.moderators.length}</b><span>Активных модератора</span></div>
       </div>
       <div className="owner-columns single">
+        <UploadHistory notify={notify} />
         <section className="panel owner-panel">
           <div className="panel-head"><h2>Модераторы</h2><span className="panel-kicker">{state.moderators.length} АКТИВНЫХ</span></div>
           <div className="add-row">

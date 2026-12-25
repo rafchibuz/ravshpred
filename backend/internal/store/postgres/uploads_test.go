@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-func TestUploadModerationAndExpiry(t *testing.T) {
+func TestImmediateUploadAndExpiry(t *testing.T) {
 	s := testDatabase(t)
 	ctx := context.Background()
 	if _, err := s.pool.Exec(ctx, uploadsSchema); err != nil {
@@ -34,8 +34,8 @@ func TestUploadModerationAndExpiry(t *testing.T) {
 	if err = s.ReserveUpload(ctx, author.ID, 1); !errors.Is(err, store.ErrDailyLimit) {
 		t.Fatal(err)
 	}
-	if items, _, err := s.ListFeed(ctx, store.FeedParams{}); err != nil || len(items) != 0 {
-		t.Fatal("pending file in feed", items, err)
+	if items, _, err := s.ListFeed(ctx, store.FeedParams{}); err != nil || len(items) != 1 || v.ShareCode == "" {
+		t.Fatal("file not published immediately", items, err)
 	}
 	// Simulate an existing upload from the previous release and repeat startup.
 	if _, err = s.pool.Exec(ctx, "UPDATE submissions SET source_type='short_video' WHERE id=$1", v.ID); err != nil {
@@ -50,18 +50,36 @@ func TestUploadModerationAndExpiry(t *testing.T) {
 	if err = s.pool.QueryRow(ctx, "SELECT share_code FROM ravshtok_media WHERE submission_id=$1", v.ID).Scan(&code); err != nil || len(code) != 8 {
 		t.Fatal(code, err)
 	}
-	if _, err = s.SharedVideo(ctx, code); !errors.Is(err, store.ErrNotFound) {
-		t.Fatal("pending is public", err)
+	owner, err := s.UpsertTwitchUser(ctx, "201", "administrator", "Admin", "")
+	if err != nil {
+		t.Fatal(err)
 	}
-	if ok, err := s.CanPreviewUpload(ctx, "test", "", false); err != nil || ok {
+	if err = s.SetUploadBlock(ctx, owner.ID, author.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.ReserveUpload(ctx, author.ID, 10); !errors.Is(err, store.ErrUploadBlocked) {
+		t.Fatal(err)
+	}
+	history, err := s.UploadHistory(ctx, 0)
+	if err != nil || len(history) != 1 || history[0].Code != code || !history[0].Blocked {
+		t.Fatal(history, err)
+	}
+	if _, err = s.CreateSubmission(ctx, store.CreateSubmissionInput{ContentKind: "video", SourceType: "upload", SourceURL: "https://example.org/blocked", Title: "Blocked", CategoryID: category, AuthorID: author.ID, DailyLimit: 10, Upload: &g}); !errors.Is(err, store.ErrUploadBlocked) {
+		t.Fatal("pre-issued ticket", err)
+	}
+	if err = s.SetUploadBlock(ctx, owner.ID, author.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.ReserveUpload(ctx, author.ID, 10); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := s.CanPreviewUpload(ctx, "test", "", false); err != nil || !ok {
 		t.Fatal("guest preview", err)
 	}
 	if ok, err := s.CanPreviewUpload(ctx, "test", author.ID, false); err != nil || !ok {
 		t.Fatal("author preview", err)
 	}
-	if _, err = s.pool.Exec(ctx, "UPDATE submissions SET status='approved' WHERE id=$1", v.ID); err != nil {
-		t.Fatal(err)
-	}
+
 	if item, err := s.SharedVideo(ctx, code); err != nil || item.ObjectID != "test" {
 		t.Fatal(item, err)
 	}

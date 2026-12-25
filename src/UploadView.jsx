@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, Plus, Upload } from 'lucide-react';
 import { uploadsEnabled, uploadFile } from './api.js';
+import { copyClip } from './SharedVideo.jsx';
 import './upload.css';
 
 export default function UploadView({ navigate, onSubmit, commentLimit }) {
@@ -11,7 +12,8 @@ export default function UploadView({ navigate, onSubmit, commentLimit }) {
   const [comment, setComment] = useState('');
   const [error, setError] = useState('');
   const [progress, setProgress] = useState(null);
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState(null);
+  const [message, setMessage] = useState('');
   const [tooLong, setTooLong] = useState(false);
   const [dragging, setDragging] = useState(false);
   const receipt = useRef('');
@@ -46,8 +48,8 @@ export default function UploadView({ navigate, onSubmit, commentLimit }) {
     setProgress(0);
     try {
       if (!receipt.current) receipt.current = await uploadFile(file, setProgress);
-      await onSubmit({ receipt: receipt.current, title: title.trim(), comment: comment.trim(), sourceType: 'upload' });
-      setSent(true);
+      const video = await onSubmit({ receipt: receipt.current, title: title.trim(), comment: comment.trim(), sourceType: 'upload' });
+      setSent(video);
     } catch (e) {
       if (e.code === 'invalid') receipt.current = '';
       setError(e.message || 'Не удалось отправить видео.');
@@ -57,8 +59,9 @@ export default function UploadView({ navigate, onSubmit, commentLimit }) {
   if (sent) return <main className="main-content narrow">
     <div className="success-panel">
       <div className="success-icon"><Check /></div>
-      <h2>Видео на модерации</h2>
-      <p>После одобрения короткую ссылку можно скопировать в профиле или предложке.</p>
+      <h2>Видео опубликовано</h2>
+      {sent.shareCode && <><p><a href={'/' + sent.shareCode}>{location.origin}/{sent.shareCode}</a></p>
+        <button className="ghost-btn" onClick={() => copyClip(sent.shareCode, setMessage)}>{message || 'Скопировать ссылку'}</button></>}
       <button className="primary-btn" onClick={() => navigate('profile')}>Открыть профиль</button>
     </div>
   </main>;
@@ -67,7 +70,7 @@ export default function UploadView({ navigate, onSubmit, commentLimit }) {
     <section className="page-heading">
       <div><div className="eyebrow">ПРЕДЛОЖКА · ВИДЕО</div>
         <h1>Загрузить файл</h1>
-        <p>После модерации видео появится в предложке. Срок хранения — 30 дней с загрузки.</p>
+        <p>Видео сразу появится в предложке и будет доступно по ссылке 30 дней.</p>
       </div>
     </section>
     <form className="panel file-form" onSubmit={submit}>
@@ -95,7 +98,7 @@ export default function UploadView({ navigate, onSubmit, commentLimit }) {
         </>}
       <div className="file-actions">
         <button type="button" className="ghost-btn" disabled={busy} onClick={() => navigate('submit')}>Другие способы</button>
-        {file && <button className="primary-btn" disabled={busy || tooLong || !title.trim()}><Upload size={16}/> Отправить на модерацию</button>}
+        {file && <button className="primary-btn" disabled={busy || tooLong || !title.trim()}><Upload size={16}/> Опубликовать видео</button>}
       </div>
     </form>
   </main>;

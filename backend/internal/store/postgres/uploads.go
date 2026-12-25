@@ -21,6 +21,9 @@ func (s *Store) ReserveUpload(ctx context.Context, user string, limit int) error
 	if _, err = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, user); err != nil {
 		return err
 	}
+	if err = checkUploadAccess(ctx, tx, user); err != nil {
+		return err
+	}
 	if _, err = tx.Exec(ctx, `DELETE FROM ravshtok_upload_tickets WHERE issued_at<now()-interval '24 hours'`); err != nil {
 		return err
 	}
@@ -60,4 +63,71 @@ func (s *Store) CanPreviewUpload(ctx context.Context, id, viewer string, moderat
  WHERE rm.external_id=$1 AND rm.platform='upload' AND s.deleted_at IS NULL AND rm.status='ready'
  AND rm.expires_at>now() AND ($2 OR s.author_id::text=$3 OR s.status='approved'))`, id, moderator, viewer).Scan(&allowed)
 	return allowed, err
+}
+
+func checkUploadAccess(ctx context.Context, tx pgx.Tx, user string) error {
+	var blocked bool
+	if err := tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM upload_blocks WHERE author=$1::uuid)", user).Scan(&blocked); err != nil {
+		return err
+	}
+	if blocked {
+		return store.ErrUploadBlocked
+	}
+	return nil
+}
+
+func (s *Store) SetUploadBlock(ctx context.Context, owner, user string, blocked bool) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	if _, err = tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtext($1))", user); err != nil {
+		return err
+	}
+	var role domain.Role
+	if err = tx.QueryRow(ctx, "SELECT role FROM users WHERE id::text=$1 AND deleted_at IS NULL", user).Scan(&role); errors.Is(err, pgx.ErrNoRows) {
+		return store.ErrNotFound
+	} else if err != nil {
+		return err
+	}
+	if role == domain.RoleOwner || user == owner {
+		return store.ErrConflict
+	}
+	action := "upload_unblock"
+	if blocked {
+		action = "upload_block"
+		_, err = tx.Exec(ctx, "INSERT INTO upload_blocks(author) VALUES($1) ON CONFLICT DO NOTHING", user)
+	} else {
+		_, err = tx.Exec(ctx, "DELETE FROM upload_blocks WHERE author=$1", user)
+	}
+	if err != nil {
+		return err
+	}
+	if _, err = tx.Exec(ctx, "INSERT INTO audit_log(actor_id,action,target_type,target_id) VALUES($1,$2,'user',$3)", owner, action, user); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+func (s *Store) UploadHistory(ctx context.Context, offset int) ([]domain.UploadRecord, error) {
+	rows, err := s.pool.Query(ctx, `SELECT s.id::text,s.author_id::text,COALESCE(NULLIF(u.twitch_login,''),u.display_name),
+ s.title,s.created_at,rm.size_bytes,s.duration_seconds,b.author IS NOT NULL,u.role='owner',
+ CASE WHEN s.deleted_at IS NOT NULL OR s.status<>'approved' OR rm.status<>'ready' OR rm.expires_at<=now() THEN '' ELSE rm.share_code END
+ FROM submissions s JOIN ravshtok_media rm ON rm.submission_id=s.id JOIN users u ON u.id=s.author_id
+ LEFT JOIN upload_blocks b ON b.author=s.author_id WHERE s.source_type='upload'
+ ORDER BY s.created_at DESC,s.id DESC LIMIT 31 OFFSET $1`, offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	list := []domain.UploadRecord{}
+	for rows.Next() {
+		var rec domain.UploadRecord
+		if err := rows.Scan(&rec.ID, &rec.Author, &rec.Login, &rec.Title, &rec.Created, &rec.Bytes, &rec.Seconds, &rec.Blocked, &rec.Owner, &rec.Code); err != nil {
+			return nil, err
+		}
+		list = append(list, rec)
+	}
+	return list, rows.Err()
 }
