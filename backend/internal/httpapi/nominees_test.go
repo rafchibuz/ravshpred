@@ -51,6 +51,12 @@ func TestRecapInputs(t *testing.T) {
 	if event == "" || event == resolve("drama", "", "Бунт в чате") || resolve("viewer-event", "123", "") != "" || resolve("drama", event, "") != "" {
 		t.Fatal("viewer events must be separate from chatters and streamer events")
 	}
+	moment := "Чат сломал голосование"
+	meme := resolve("viewer-meme", "", moment)
+	if meme == "" || meme == resolve("meme", "", moment) || meme == resolve("viewer-event", "", moment) ||
+		resolve("viewer-meme", "123", "") != "" || resolve("meme", meme, "") != "" {
+		t.Fatal("viewer meme must be a separate event ballot")
+	}
 	car := resolve("car", "", "  Honda   NSX — Стил ")
 	if car == "" || car != resolve("car", "", "honda nsx — стил") || car == resolve("car", "", "Honda NSX — Равшан") {
 		t.Fatal("car suggestion normalization")

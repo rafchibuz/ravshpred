@@ -88,7 +88,7 @@ export default function Nominations({ actor, onLogin }) {
         {preview && <span role="status">Тестовый режим · Примеры и ваши голоса видны только вам. При выходе они исчезнут.</span>}
       </div>}
       <p className="ballot-note">Лайк засчитывается как голос. Проценты считаются по зрителям, аватарки справа показывают выбор стримеров.</p>
-      <section className="ballot-layout"><div className="ballot-grid">{results.data.filter(c => (c.kind === 'viewer' || c.key === 'viewer-event') === (group === 'viewer')).map(c =>
+      <section className="ballot-layout"><div className="ballot-grid">{results.data.filter(c => (c.kind === 'viewer' || c.key.startsWith('viewer-')) === (group === 'viewer')).map(c =>
         <article className={'panel ballot' + (c.kind === 'clip' ? ' ballot-clip' : '')} key={(preview ? 'test:' : 'live:') + c.key}>
           <div className="ballot-title"><h2>{c.title}</h2><p>{c.hint}</p>
             {c.kind === 'car' && actor?.role === 'owner' && !preview &&
@@ -226,7 +226,8 @@ function BallotForm({ preview, category: { kind, title, key, leaders }, results,
   const cars = preview ? leaders.map(n => n.login) : extra;
   const suggestions = kind === 'car' ? cars.filter(name => name.toLowerCase().includes(login)) : [...new Set([...(results.streamers || []), ...extra])].filter(s => s.startsWith(login));
   const placeholder = { car: 'Модель и владелец', clip: 'Ссылка на клип Twitch', vod: 'Ссылка на запись Twitch', plate: 'Х123ХХ77 или Х123ХХ777',
-    text: key === 'duo' ? 'Два ника' : key === 'meme' ? 'Мем, фраза или ник' : 'Что случилось?', streamer: 'Ник стримера' }[kind];
+    text: { duo: 'Два ника', meme: 'Мем, фраза или ник', 'viewer-meme': 'Опишите событие, ставшее мемом' }[key] || 'Что случилось?',
+    streamer: 'Ник стримера' }[kind];
   const valid = kind === 'streamer' ? validLogin : kind === 'plate' ? validPlate(value) : !!value.trim();
   return <form onSubmit={async e => {
     e.preventDefault();
