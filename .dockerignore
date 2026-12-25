@@ -6,6 +6,10 @@ tmp
 .tmp-pdf
 .env
 .env.*
+**/.env
+**/.env.*
+deploy/media-edge/wrangler.toml
+**/.wrangler
 backups
 imports
 .cache
