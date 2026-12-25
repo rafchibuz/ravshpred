@@ -441,8 +441,16 @@ export function searchChatters(q, signal) {
   return request('/year/chatters?q=' + encodeURIComponent(q), { signal }).then(({ data }) => data);
 }
 
-export function nominate(key, id) {
-  return request('/year/nominations/' + encodeURIComponent(key), { method: 'PUT', body: { id } });
+export function nominationPage(key, offset, signal) {
+  return request('/year/nominations/' + encodeURIComponent(key) + '?offset=' + offset, { signal, cache: 'no-store' });
+}
+
+export function searchStreamers(q, signal) {
+  return request('/year/streamers?q=' + encodeURIComponent(q), { signal }).then(r => r.data);
+}
+
+export function nominate(key, answer) {
+  return request('/year/nominations/' + encodeURIComponent(key), { method: 'PUT', body: answer });
 }
 
 export function loadYearClips(channel) {
