@@ -63,6 +63,8 @@ services:
     environment:
       DATABASE_URL: postgres://ravshann:${POSTGRES_PASSWORD:-ravshann}@postgres:5432/ravshann?sslmode=disable
       RAVSHTOK_MEDIA_ROOT: /media
+      RAVSHTOK_MODE: ${RAVSHTOK_MODE:-local}
+      RAVSHTOK_QUEUE_KEY: ${RAVSHTOK_QUEUE_KEY:-}
       RAVSHTOK_POLL_SECONDS: ${RAVSHTOK_POLL_SECONDS:-5}
       RAVSHTOK_MAX_DURATION_SECONDS: ${RAVSHTOK_MAX_DURATION_SECONDS:-90}
       RAVSHTOK_MAX_SIZE_MB: ${RAVSHTOK_MAX_SIZE_MB:-150}

@@ -1,0 +1,9 @@
+# Include only on the site, in addition to compose.yaml.
+services:
+  ravshtok-worker:
+    environment:
+      RAVSHTOK_MODE: queue
+      RAVSHTOK_QUEUE_KEY: ${RAVSHTOK_QUEUE_KEY:?Set the dedicated queue secret}
+      RAVSHTOK_PROXY_URL: ""
+    ports:
+      - "127.0.0.1:18091:8091"
