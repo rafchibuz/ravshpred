@@ -44,7 +44,16 @@ func TestRecapInputs(t *testing.T) {
 	if resolve("drama", "", "один   день") != resolve("drama", "", "Один день") || resolve("drama", "", "Один день") == "" || resolve("drama", "", strings.Repeat("x", 121)) != "" {
 		t.Fatal("text normalization")
 	}
-	if resolve("car", "", "BMW M5 F10") == "" || resolve("car", "", "other") != "" {
-		t.Fatal("catalog")
+	car := resolve("car", "", "  Honda   NSX — Стил ")
+	if car == "" || car != resolve("car", "", "honda nsx — стил") || car == resolve("car", "", "Honda NSX — Равшан") {
+		t.Fatal("car suggestion normalization")
+	}
+	for _, bad := range []string{"  ", "x", "https://example.com", strings.Repeat("x", 121), "a\u200bb"} {
+		if resolve("car", "", bad) != "" {
+			t.Fatal("invalid car accepted", bad)
+		}
+	}
+	if resolve("car", "meme:other", "") != "" {
+		t.Fatal("cross-category car vote")
 	}
 }

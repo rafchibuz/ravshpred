@@ -29,7 +29,7 @@ var categories2026 = []domain.Nomination{
 	{Key: "memes", Title: "Мемолог года", Hint: "Кто превращал случайные фразы Равшана в мемы?", Kind: "viewer"},
 	{Key: "clips", Title: "Клипмейкер года", Hint: "Кто успевал вырезать лучшее за секунду до конца эфира?", Kind: "viewer"},
 	{Key: "chat", Title: "Душа чата", Hint: "Кто поднимал настроение всем, даже когда стрим зависал?", Kind: "viewer"},
-	{Key: "car", Title: "Самая красивая машина года", Hint: "Какую машину из покупок «Стаи» вы бы поставили в свой гараж?", Kind: "car"},
+	{Key: "car", Title: "Самая красивая машина года", Hint: "Укажите модель и владельца или поддержите предложенную машину лайком.", Kind: "car"},
 	{Key: "gta", Title: "ГТАШЕР года", Hint: "Кто устроил самые запоминающиеся приключения в GTA?", Kind: "streamer"},
 	{Key: "multi", Title: "Мультигеймер года", Hint: "Кто умеет увлечь зрителей любой игрой?", Kind: "streamer"},
 	{Key: "clip", Title: "Клип года", Hint: "Пришлите клип Twitch за 2026 год или лайкните уже предложенный.", Kind: "clip"},
@@ -170,7 +170,7 @@ func (s *Server) nominations(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, err)
 		return
 	}
-	writeJSON(w, 200, map[string]any{"data": data, "mine": mine, "open": s.cfg.NominationsOpen, "streamers": streamerPool, "fixed": transferPool, "cars": carOptions()})
+	writeJSON(w, 200, map[string]any{"data": data, "mine": mine, "open": s.cfg.NominationsOpen, "streamers": streamerPool, "fixed": transferPool})
 }
 
 func (s *Server) findChatters(w http.ResponseWriter, r *http.Request) {

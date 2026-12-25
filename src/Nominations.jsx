@@ -85,7 +85,7 @@ function NomineeDetails({ item, close }) {
   const src = (kind === 'clip' ? 'https://clips.twitch.tv/embed?clip=' : 'https://player.twitch.tv/?video=v')
     + encodeURIComponent(id) + '&parent=' + encodeURIComponent(location.hostname) + '&autoplay=false';
   return <dialog className="ballot-player" ref={ref} onClose={close}>
-    {item.url && <iframe title={item.login} src={src} allowFullScreen />}
+    {(kind === 'clip' || kind === 'vod') && item.url && <iframe title={item.login} src={src} allowFullScreen />}
     <div>{item.url ? <a href={item.url} target="_blank" rel="noreferrer">{item.login} ↗</a> : <p>{item.login}</p>}
       <button className="ghost-btn" onClick={() => ref.current.close()}>Закрыть</button></div>
   </dialog>;
@@ -147,6 +147,7 @@ function Ranking({ category, mine, disabled, show, onVote }) {
       const voters = n.streamers || [];
       const active = mine === n.id;
       const media = kind === 'vod' || kind === 'clip';
+      const details = media || kind === 'text' || kind === 'car';
       const faces = voters.map(v => '@' + v.login).join(', ');
       const label = <><span className="nominee-name">{n.login}</span>
         {n.channel && <small>{n.channel}</small>}
@@ -157,9 +158,8 @@ function Ranking({ category, mine, disabled, show, onVote }) {
           {n.avatar && <img alt="" src={n.avatar} loading="lazy" />}<Play size={14} fill="white" /></button> :
           n.avatar ? <img className="nominee-photo" alt="" src={n.avatar} loading="lazy" /> :
           <b className="nominee-letter">{n.login[0]?.toUpperCase()}</b>}
-        {kind === 'car' ? <a className="nominee-label" href={n.url} title={n.login + ' · YouTube'} target="_blank" rel="noreferrer">{label}</a> :
-          <button title={n.login} className="nominee-label" disabled={!media && kind !== 'text' && disabled}
-            onClick={() => media || kind === 'text' ? show(n) : onVote(n.id)}>{label}</button>}
+        <button title={n.login} className="nominee-label" disabled={!details && disabled}
+          onClick={() => details ? show(n) : onVote(n.id)}>{label}</button>
         <button type="button" className="ballot-like" disabled={disabled} aria-pressed={active}
           aria-label={'Голосовать за ' + n.login} onClick={() => onVote(n.id)}>
           <Heart size={14} fill={active ? 'currentColor' : 'none'} />{n.votes}
@@ -191,9 +191,9 @@ function BallotForm({ category: { kind, title, key }, results, busy, saving, vot
     return () => { clearTimeout(timer); controller.abort(); };
   }, [active, login, kind, validLogin]);
   if (kind === 'viewer') return <ChatterPicker title={title} busy={busy} saving={saving} vote={id => vote({ id })} />;
-  const options = kind === 'car' ? results.cars : kind === 'fixed' ? results.fixed : null;
+  const options = kind === 'fixed' ? results.fixed : null;
   const suggestions = [...new Set([...(results.streamers || []), ...extra])].filter(s => s.startsWith(login));
-  const placeholder = { clip: 'Ссылка на клип Twitch', vod: 'Ссылка на запись Twitch', plate: 'Х123ХХ77 или Х123ХХ777',
+  const placeholder = { car: 'Модель и владелец', clip: 'Ссылка на клип Twitch', vod: 'Ссылка на запись Twitch', plate: 'Х123ХХ77 или Х123ХХ777',
     text: key === 'duo' ? 'Два ника' : key === 'meme' ? 'Фраза или мем' : 'Что случилось?', streamer: 'Ник стримера' }[kind];
   const valid = kind === 'streamer' ? validLogin : kind === 'plate' ? validPlate(value) : !!value.trim();
   return <form onSubmit={async e => {
@@ -203,13 +203,13 @@ function BallotForm({ category: { kind, title, key }, results, busy, saving, vot
     if (await vote({ value: kind === 'streamer' ? login : value })) setValue('');
   }}>
     {options ? <select aria-label={title} disabled={saving} value={value} onChange={e => setValue(e.target.value)}>
-      <option value="">{kind === 'car' ? 'Выберите машину' : 'Выберите стримера'}</option>
+      <option value="">Выберите стримера</option>
       {options.map(s => <option key={s}>{s}</option>)}
     </select> : <div className="chatter-picker" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setActive(false); }}>
       <input placeholder={placeholder} aria-label={title + ' · ' + placeholder}
         disabled={saving} autoComplete="off" type={kind === 'clip' || kind === 'vod' ? 'url' : 'text'}
         aria-invalid={kind === 'plate' && !!value && !valid} value={value}
-        maxLength={{ plate: 14, streamer: 26, text: 120 }[kind] || 1024}
+        maxLength={{ car: 120, plate: 14, streamer: 26, text: 120 }[kind] || 1024}
         onFocus={() => setActive(true)} onChange={e => {
           setActive(true);
           setValue(kind === 'plate' ? normalizePlate(e.target.value) : e.target.value);
@@ -220,7 +220,7 @@ function BallotForm({ category: { kind, title, key }, results, busy, saving, vot
         {validLogin && !suggestions.includes(login) && <small>Новый канал проверим через Twitch</small>}
       </div>}
     </div>}
-    <button className="primary-btn" disabled={busy || !valid}>{saving ? 'Сохраняем…' : 'Голосовать'}</button>
+    <button className="primary-btn" disabled={busy || !valid}>{saving ? 'Сохраняем…' : kind === 'car' ? 'Предложить' : 'Голосовать'}</button>
   </form>;
 }
 

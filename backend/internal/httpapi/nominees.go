@@ -30,15 +30,6 @@ func categoryByKey(key string) (domain.Nomination, bool) {
 	return domain.Nomination{}, false
 }
 
-func carOptions() []string {
-	names := make([]string, 0, len(recapCars))
-	for k := range recapCars {
-		names = append(names, k)
-	}
-	slices.Sort(names)
-	return names
-}
-
 var platePattern = regexp.MustCompile("^[АВЕКМНОРСТУХ][0-9]{3}[АВЕКМНОРСТУХ]{2}([0-9]{2}|[1-9][0-9]{2})$")
 var plateReplace = strings.NewReplacer("A", "А", "B", "В", "E", "Е", "K", "К", "M", "М", "H", "Н", "O", "О", "P", "Р", "C", "С", "T", "Т", "Y", "У", "X", "Х", " ", "", "-", "")
 
@@ -141,21 +132,18 @@ func (s *Server) resolveNominee(ctx context.Context, db nominationStore, c domai
 		return n, nil
 	}
 	switch c.Kind {
-	case "car":
-		link, ok := recapCars[value]
-		if !ok {
-			return empty, invalid
-		}
-		return domain.Nominee{ID: prefix + value, Login: value, URL: link}, nil
 	case "plate":
 		p := plate(value)
 		if p == "" {
 			return empty, errors.New("Введите номер в формате Х123ХХ77 или Х123ХХ777")
 		}
 		return domain.Nominee{ID: prefix + p, Login: p}, nil
-	case "text":
+	case "text", "car":
 		count := utf8.RuneCountInString(value)
 		if count < 2 || count > 120 || strings.Contains(value, "://") || strings.ContainsFunc(value, func(r rune) bool { return unicode.IsControl(r) || unicode.In(r, unicode.Cf) }) {
+			if c.Kind == "car" {
+				return empty, errors.New("Укажите машину в 2–120 символах без ссылок")
+			}
 			return empty, errors.New("Опишите событие в 2–120 символах без ссылок")
 		}
 		return domain.Nominee{ID: fmt.Sprintf("%s%x", prefix, sha256.Sum256([]byte(strings.ToLower(value)))), Login: value}, nil
