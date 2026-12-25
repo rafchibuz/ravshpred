@@ -56,3 +56,34 @@ func TestCarAdmin(t *testing.T) {
 		}
 	}
 }
+
+// An unexpected call to a live voting method will fail the test.
+type previewStore struct {
+	stubStore
+	nominationStore
+}
+
+func TestOwnerPreviewNeverWrites(t *testing.T) {
+	for _, tc := range []struct {
+		role         domain.Role
+		method, path string
+		want         int
+	}{
+		{domain.RoleOwner, "POST", "/api/owner/year/preview/car", 200},
+		{domain.RoleOwner, "PUT", "/api/year/nominations/car", 403},
+		{domain.RoleUser, "POST", "/api/owner/year/preview/car", 403},
+		{domain.RoleModerator, "POST", "/api/owner/year/preview/car", 403},
+	} {
+		db := &previewStore{stubStore: stubStore{sessionRole: tc.role}}
+		r := httptest.NewRequest(tc.method, tc.path, strings.NewReader(`{"value":"BMW E60"}`))
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("X-CSRF-Token", "csrf")
+		r.AddCookie(&http.Cookie{Name: "test_session", Value: "session"})
+		r.AddCookie(&http.Cookie{Name: "test_session_csrf", Value: "csrf"})
+		w := httptest.NewRecorder()
+		testServer(db).ServeHTTP(w, r)
+		if w.Code != tc.want || tc.want == 200 && !strings.Contains(w.Body.String(), "BMW E60") {
+			t.Fatalf("%+v %s", tc, w.Body)
+		}
+	}
+}

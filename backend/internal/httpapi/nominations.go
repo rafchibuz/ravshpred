@@ -13,9 +13,9 @@ import (
 
 var categories2026 = []domain.Nomination{
 	{Key: "viewer", Title: "Зритель года", Hint: "Кого без подсказки узнают и чат, и Равшан?", Kind: "viewer"},
-	{Key: "air", Title: "Воздух года", Hint: "Кто обещал зайти на пять минут и пропал до следующего года?", Kind: "viewer"},
+	{Key: "air", Title: "Воздух года", Hint: "Кто больше всего воздуханил в чате?", Kind: "viewer"},
 	{Key: "stories", Title: "Пиздабол года", Hint: "У кого каждая история правдивее предыдущей, пока не открыли логи?", Kind: "viewer"},
-	{Key: "fail", Title: "Даун года", Hint: "Чей нелепый фейл чат вспоминает до сих пор?", Kind: "viewer"},
+	{Key: "fail", Title: "Даун года", Hint: "Просто самый даун из чата.", Kind: "viewer"},
 	{Key: "spam", Title: "Спаммер года", Hint: "Кто в одиночку может заполнить весь экран чата?", Kind: "viewer"},
 	{Key: "favorite", Title: "Любимчик года", Hint: "Кому Равшан прощает даже самый лютый вброс?", Kind: "viewer"},
 	{Key: "vip", Title: "Випер года", Hint: "Кто носил ромбик с особым шиком?", Kind: "viewer"},
@@ -110,14 +110,19 @@ func (s *Server) nominations(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 503, "unavailable", "Номинации пока недоступны")
 		return
 	}
-	voting := r.Method == "PUT"
+	preview := r.Method == "POST"
+	voting := r.Method == "PUT" || preview
 	var mine map[string]string
 	if voting {
-		actor := s.require(w, r, "vote")
+		permission := "vote"
+		if preview {
+			permission = "manage"
+		}
+		actor := s.require(w, r, permission)
 		if actor == nil {
 			return
 		}
-		if !s.cfg.NominationsOpen {
+		if !preview && !s.cfg.NominationsOpen {
 			writeError(w, 403, "closed", "Голосование закрыто")
 			return
 		}
@@ -134,13 +139,22 @@ func (s *Server) nominations(w http.ResponseWriter, r *http.Request) {
 			writeError(w, 400, "invalid", "Проверьте вариант ответа")
 			return
 		}
-		if !s.year.ballots.allow(actor.User.ID) {
+		voterKey := actor.User.ID
+		if preview {
+			voterKey = "preview:" + voterKey
+		}
+		if !s.year.ballots.allow(voterKey) {
 			writeError(w, 429, "wait", "Подождите пару секунд перед следующим голосом")
 			return
 		}
 		n, err := s.resolveNominee(r.Context(), db, c, input.ID, input.Value)
 		if err != nil {
 			writeError(w, 400, "invalid", err.Error())
+			return
+		}
+		if preview {
+			// Validate like a real submission, but never publish profiles or votes.
+			writeJSON(w, 200, map[string]any{"data": n})
 			return
 		}
 		streamer := isPool(actor.User.Login)
@@ -183,11 +197,12 @@ func (s *Server) nominations(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) findChatters(w http.ResponseWriter, r *http.Request) {
-	if s.require(w, r, "vote") == nil {
+	actor := s.require(w, r, "vote")
+	if actor == nil {
 		return
 	}
 	db, ok := s.store.(nominationStore)
-	if !ok || !s.cfg.NominationsOpen {
+	if !ok || (!s.cfg.NominationsOpen && !domain.Can(actor.User.Role, "manage")) {
 		writeError(w, 403, "closed", "Голосование закрыто")
 		return
 	}

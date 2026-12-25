@@ -206,11 +206,12 @@ func (s *Server) moreNominees(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) streamerSuggestions(w http.ResponseWriter, r *http.Request) {
-	if s.require(w, r, "vote") == nil {
+	actor := s.require(w, r, "vote")
+	if actor == nil {
 		return
 	}
 	db, ok := s.store.(nominationStore)
-	if !ok || !s.cfg.NominationsOpen {
+	if !ok || (!s.cfg.NominationsOpen && !domain.Can(actor.User.Role, "manage")) {
 		w.WriteHeader(403)
 		return
 	}

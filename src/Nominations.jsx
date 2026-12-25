@@ -1,12 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { loadNominations, nominate, searchChatters, nominationPage, searchStreamers } from './api.js';
+import { loadNominations, nominate, searchChatters, nominationPage, searchStreamers, searchCars, previewNominee } from './api.js';
 import { Heart, Play } from 'lucide-react';
 import { normalizePlate, validPlate } from './plate.js';
+import { startPreview, previewVote } from './previewBallot.js';
 import CarProposals from './CarProposals.jsx';
 import './nominations.css';
 
 export default function Nominations({ actor, onLogin }) {
-  const [results, setResults] = useState(null);
+  const [live, setResults] = useState(null);
+  const [preview, setPreview] = useState(null);
+  const results = preview || live;
   const [mine, setMine] = useState({});
   const [busy, setBusy] = useState('');
   const [error, setError] = useState(null);
@@ -49,6 +52,12 @@ export default function Nominations({ actor, onLogin }) {
     setBusy(key);
     setError(null);
     try {
+      if (preview) {
+        const candidate = answer.id && preview.data.find(c => c.key === key).leaders.find(n => n.id === answer.id);
+        const resolved = candidate || await previewNominee(key, answer);
+        setPreview(previewVote(preview, key, resolved));
+        return true;
+      }
       const updated = await nominate(key, answer);
       revision.current++;
       setResults(updated);
@@ -67,17 +76,27 @@ export default function Nominations({ actor, onLogin }) {
       <div className="year-channels ballot-groups">
         <button aria-pressed={group === 'viewer'} onClick={() => setGroup('viewer')}>Зрители</button>
         <button aria-pressed={group === 'streamer'} onClick={() => setGroup('streamer')}>Стримеры и события</button>
-        {group === 'streamer' && actor?.role === 'owner' && <button onClick={() => setManageCars(true)}>Предложения машин</button>}
+
         <small>{results.open ? 'Один голос в каждой номинации · выбор можно изменить' : 'Голосование закрыто'}</small>
       </div>
+      {actor?.role === 'owner' && <div className="ballot-test">
+        <button className="outline-btn" disabled={!!busy} onClick={() => {
+          setError(null);
+          setManageCars(false);
+          setPreview(preview ? null : startPreview(live));
+        }}>{preview ? 'Выйти из теста' : 'Проверить голосование'}</button>
+        {preview && <span role="status">Тестовый режим · Примеры и ваши голоса видны только вам. При выходе они исчезнут.</span>}
+      </div>}
       <p className="ballot-note">Лайк засчитывается как голос. Проценты считаются по зрителям, аватарки справа показывают выбор стримеров.</p>
       <section className="ballot-grid">{results.data.filter(c => (c.kind === 'viewer') === (group === 'viewer')).map(c =>
-        <article className="panel ballot" key={c.key}>
-          <div className="ballot-title"><h2>{c.title}</h2><p>{c.hint}</p></div>
+        <article className="panel ballot" key={(preview ? 'test:' : 'live:') + c.key}>
+          <div className="ballot-title"><h2>{c.title}</h2><p>{c.hint}</p>
+            {c.kind === 'car' && actor?.role === 'owner' && !preview &&
+              <button className="merge-cars" onClick={() => setManageCars(true)}>Объединить дубли</button>}</div>
           <div className="ballot-caption"><span>Голосов зрителей · {c.total.toLocaleString('ru-RU')}</span><span>Стримеры</span></div>
-          <Ranking key={c.merges || 0} category={c} mine={mine[c.key]} show={setMedia} disabled={!results.open || !!busy}
+          <Ranking key={c.merges || 0} category={c} mine={(preview ? preview.mine : mine)[c.key]} show={setMedia} disabled={!results.open || !!busy}
             onVote={id => vote(c.key, { id })} />
-          {results.open && (actor ? <BallotForm category={c} results={results} busy={!!busy} saving={busy === c.key}
+          {results.open && (actor ? <BallotForm preview={!!preview} category={c} results={results} busy={!!busy} saving={busy === c.key}
             vote={value => vote(c.key, value)} /> : <button className="primary-btn" onClick={onLogin}>Войти через Twitch</button>)}
           {error?.key === c.key && <small role="alert" className="red-text">{error.message}</small>}
         </article>)}</section>
@@ -187,22 +206,24 @@ function Ranking({ category, mine, disabled, show, onVote }) {
   </div>;
 }
 
-function BallotForm({ category: { kind, title, key }, results, busy, saving, vote }) {
+function BallotForm({ preview, category: { kind, title, key, leaders }, results, busy, saving, vote }) {
   const [value, setValue] = useState('');
   const [extra, setExtra] = useState([]);
   const [active, setActive] = useState(false);
   const login = value.replace(/^@/, '').trim().toLowerCase();
   const validLogin = /^[a-z0-9_]{1,25}$/.test(login);
   useEffect(() => {
-    if (kind !== 'streamer' || !active || (login && !validLogin)) return;
+    if (!active || (kind !== 'streamer' && kind !== 'car')) return;
+    if (kind === 'streamer' && login && !validLogin || kind === 'car' && preview) return;
     const controller = new AbortController();
-    const timer = setTimeout(() => searchStreamers(login, controller.signal)
+    const timer = setTimeout(() => (kind === 'car' ? searchCars : searchStreamers)(login, controller.signal)
       .then(items => { if (!controller.signal.aborted) setExtra(items); }).catch(() => {}), 250);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [active, login, kind, validLogin]);
+  }, [active, login, kind, validLogin, preview]);
   if (kind === 'viewer') return <ChatterPicker title={title} busy={busy} saving={saving} vote={id => vote({ id })} />;
   const options = kind === 'fixed' ? results.fixed : null;
-  const suggestions = [...new Set([...(results.streamers || []), ...extra])].filter(s => s.startsWith(login));
+  const cars = preview ? leaders.map(n => n.login) : extra;
+  const suggestions = kind === 'car' ? cars.filter(name => name.toLowerCase().includes(login)) : [...new Set([...(results.streamers || []), ...extra])].filter(s => s.startsWith(login));
   const placeholder = { car: 'Модель и владелец', clip: 'Ссылка на клип Twitch', vod: 'Ссылка на запись Twitch', plate: 'Х123ХХ77 или Х123ХХ777',
     text: key === 'duo' ? 'Два ника' : key === 'meme' ? 'Фраза или мем' : 'Что случилось?', streamer: 'Ник стримера' }[kind];
   const valid = kind === 'streamer' ? validLogin : kind === 'plate' ? validPlate(value) : !!value.trim();
@@ -224,10 +245,10 @@ function BallotForm({ category: { kind, title, key }, results, busy, saving, vot
           setActive(true);
           setValue(kind === 'plate' ? normalizePlate(e.target.value) : e.target.value);
         }} />
-      {kind === 'streamer' && active && <div className="chatter-options">
+      {active && (kind === 'streamer' || (kind === 'car' && suggestions.length > 0)) && <div className="chatter-options">
         {suggestions.map(name => <button key={name} type="button" onMouseDown={e => e.preventDefault()}
           onClick={() => { setValue(name); setActive(false); }}>{name}</button>)}
-        {validLogin && !suggestions.includes(login) && <small>Новый канал проверим через Twitch</small>}
+        {kind === 'streamer' && validLogin && !suggestions.includes(login) && <small>Новый канал проверим через Twitch</small>}
       </div>}
     </div>}
     <button className="primary-btn" disabled={busy || !valid}>{saving ? 'Сохраняем…' : kind === 'car' ? 'Предложить' : 'Голосовать'}</button>

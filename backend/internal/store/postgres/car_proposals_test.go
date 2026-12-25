@@ -77,6 +77,10 @@ func TestCarProposalsAndMerges(t *testing.T) {
 	if err != nil || len(list) != 1 || list[0].Author != "owner" {
 		t.Fatal(list, err)
 	}
+	names, err := s.CarSuggestions(ctx, "E60")
+	if err != nil || len(names) != 1 || names[0] != c.Login {
+		t.Fatal(names, err)
+	}
 	vote(1, domain.Nominee{ID: "car:new", Login: "Niva"})
 	page, err = s.NominationPage(ctx, "car", 0)
 	if err != nil || page.Total != 3 || len(page.Leaders) != 2 || page.Leaders[0].Votes != 2 {

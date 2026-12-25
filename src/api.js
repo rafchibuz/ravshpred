@@ -447,6 +447,14 @@ export function mergeCars(from, keep) {
   return request('/owner/year/cars', { method: 'POST', body: { from, keep } });
 }
 
+export function previewNominee(key, answer) {
+  return request('/owner/year/preview/' + encodeURIComponent(key), { method: 'POST', body: answer }).then(r => r.data);
+}
+
+export function searchCars(query, signal) {
+  return request('/year/cars?q=' + encodeURIComponent(query), { signal, cache: 'no-store' }).then(r => r.data);
+}
+
 export function loadNominations(mine) {
   return request('/year/nominations' + (mine ? '?mine=1' : ''));
 }

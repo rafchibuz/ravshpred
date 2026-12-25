@@ -55,7 +55,7 @@ export default function CarProposals({ close, refresh }) {
 
   return <dialog className="car-proposals" aria-labelledby="cars-title" ref={dialog} onClose={close}
     onCancel={e => { if (busy) e.preventDefault(); }}>
-    <header><h2 id="cars-title">Предложения машин</h2>
+    <header><h2 id="cars-title">Объединение дублей</h2>
       <button className="ghost-btn" disabled={busy} onClick={close}>Закрыть</button></header>
     <p>Сначала выберите название, которое останется, затем его дубль.</p>
     <input type="search" aria-label="Поиск по машине или автору" placeholder="Машина или ник автора"

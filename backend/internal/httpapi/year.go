@@ -22,6 +22,8 @@ var yearChannels = []string{"ravshann", "steel", "renatko"}
 func (s *Server) yearRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/owner/year/cars", s.manageCars)
 	mux.HandleFunc("POST /api/owner/year/cars", s.manageCars)
+	mux.HandleFunc("POST /api/owner/year/preview/{category}", s.nominations)
+	mux.HandleFunc("GET /api/year/cars", s.suggestCars)
 	mux.HandleFunc("GET /api/year/chatters", s.findChatters)
 	mux.HandleFunc("GET /api/year/streamers", s.streamerSuggestions)
 	mux.HandleFunc("GET /api/year/nominations/{category}", s.moreNominees)

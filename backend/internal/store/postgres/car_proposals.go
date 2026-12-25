@@ -76,3 +76,16 @@ func (s *Store) MergeCars(ctx context.Context, owner, from, keep string) error {
 	}
 	return tx.Commit(ctx)
 }
+
+func (s *Store) CarSuggestions(ctx context.Context, query string) ([]string, error) {
+	rows, err := s.pool.Query(ctx, `SELECT p.login FROM recap_2026_cars c
+ JOIN recap_2026_profiles p ON p.twitch_id=c.candidate
+ LEFT JOIN recap_2026_counts t ON t.candidate=c.candidate AND t.category='car'
+ WHERE c.merged_into IS NULL AND strpos(lower(p.login),lower($1))>0
+ ORDER BY coalesce(t.votes,0) DESC,p.login LIMIT 8`, query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}

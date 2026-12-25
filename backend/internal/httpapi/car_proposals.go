@@ -69,3 +69,29 @@ func (s *Server) manageCars(w http.ResponseWriter, r *http.Request) {
 	b.mu.Unlock()
 	w.WriteHeader(http.StatusNoContent)
 }
+
+func (s *Server) suggestCars(w http.ResponseWriter, r *http.Request) {
+	actor := s.require(w, r, "vote")
+	if actor == nil {
+		return
+	}
+	db, ok := s.store.(interface {
+		CarSuggestions(context.Context, string) ([]string, error)
+	})
+	if !ok || (!s.cfg.NominationsOpen && !domain.Can(actor.User.Role, "manage")) {
+		w.WriteHeader(403)
+		return
+	}
+	q := strings.Join(strings.Fields(r.URL.Query().Get("q")), " ")
+	if len(q) > 512 {
+		w.WriteHeader(400)
+		return
+	}
+	names, err := db.CarSuggestions(r.Context(), q)
+	if err != nil {
+		s.internalError(w, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	writeJSON(w, 200, map[string]any{"data": names})
+}

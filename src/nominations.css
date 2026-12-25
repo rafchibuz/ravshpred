@@ -73,3 +73,7 @@
 .car-proposal-list strong,.car-proposals [role=status] { color:#a4ecdc; font-size:12px; }
 .car-proposals section { border-top:1px solid #393951; }
 .car-proposals [role=alert] { color:#ffa387; }
+
+.ballot-test { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin:0 0 16px; }
+.ballot-test span { font-size:13px; color:#ffe09f; }
+.ballot-title .merge-cars { color:#bde4ff; background:none; padding:6px 0 0; font-size:12px; text-decoration:underline; text-underline-offset:3px; }
