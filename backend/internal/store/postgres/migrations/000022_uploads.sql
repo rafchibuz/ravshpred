@@ -21,5 +21,12 @@ UPDATE submissions s SET source_type='upload', channel_title='Видео зри�
 FROM ravshtok_media rm
 WHERE rm.submission_id=s.id AND rm.platform='upload' AND s.source_type='short_video';
 
+-- Keep historical upload previews on this site even after an origin change.
+UPDATE submissions s SET source_url='/api/uploads/preview/' || rm.external_id
+FROM ravshtok_media rm
+WHERE rm.submission_id=s.id AND rm.platform='upload' AND s.source_type='upload'
+  AND rm.external_id ~ '^[0-9a-f]{32}$'
+  AND s.source_url <> '/api/uploads/preview/' || rm.external_id;
+
 CREATE TABLE IF NOT EXISTS upload_blocks (author uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE);
 CREATE INDEX IF NOT EXISTS upload_history ON submissions(created_at DESC,id DESC) WHERE source_type='upload';

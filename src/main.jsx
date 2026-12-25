@@ -2311,8 +2311,8 @@ function ModeratorContentEditor({ video, onSave, notify }) {
   const [content, setContent] = useState({ title: '', sourceUrl: '', comment: '' });
   const [saving, setSaving] = useState(false);
   useEffect(() => setContent({
-    title: video.title || '', sourceUrl: video.sourceUrl || video.youtubeUrl || '', comment: video.submitterComment || '',
-  }), [video.id, video.title, video.sourceUrl, video.youtubeUrl, video.submitterComment]);
+    title: video.title || '', sourceUrl: video.sourceType === 'upload' ? '' : video.sourceUrl || video.youtubeUrl || '', comment: video.submitterComment || '',
+  }), [video.id, video.title, video.sourceType, video.sourceUrl, video.youtubeUrl, video.submitterComment]);
   const isIdea = video.contentKind === 'stream_idea';
   const isYouTube = (video.sourceType || 'youtube') === 'youtube';
   return (

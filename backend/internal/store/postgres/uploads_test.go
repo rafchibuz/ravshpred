@@ -26,7 +26,7 @@ func TestImmediateUploadAndExpiry(t *testing.T) {
 	if err = s.ReserveUpload(ctx, author.ID, 1); err != nil {
 		t.Fatal(err)
 	}
-	g := media.Grant{ID: "test", Created: time.Now().Unix(), Seconds: 100, Bytes: 1234}
+	g := media.Grant{ID: "0123456789abcdef0123456789abcdef", Created: time.Now().Unix(), Seconds: 100, Bytes: 1234}
 	v, err := s.CreateSubmission(ctx, store.CreateSubmissionInput{ContentKind: "video", SourceType: "upload", SourceURL: "https://example.org/file", Title: "Test", CategoryID: category, AuthorID: author.ID, DailyLimit: 1, Upload: &g})
 	if err != nil {
 		t.Fatal(err)
@@ -45,6 +45,10 @@ func TestImmediateUploadAndExpiry(t *testing.T) {
 		if _, err = s.pool.Exec(ctx, sql); err != nil {
 			t.Fatal(err)
 		}
+	}
+	var preview string
+	if err = s.pool.QueryRow(ctx, "SELECT source_url FROM submissions WHERE id=$1", v.ID).Scan(&preview); err != nil || preview != "/api/uploads/preview/"+g.ID {
+		t.Fatal("expected same-site preview after migration", preview, err)
 	}
 	var code string
 	if err = s.pool.QueryRow(ctx, "SELECT share_code FROM ravshtok_media WHERE submission_id=$1", v.ID).Scan(&code); err != nil || len(code) != 8 {
@@ -73,14 +77,14 @@ func TestImmediateUploadAndExpiry(t *testing.T) {
 	if err = s.ReserveUpload(ctx, author.ID, 10); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := s.CanPreviewUpload(ctx, "test", "", false); err != nil || !ok {
+	if ok, err := s.CanPreviewUpload(ctx, g.ID, "", false); err != nil || !ok {
 		t.Fatal("guest preview", err)
 	}
-	if ok, err := s.CanPreviewUpload(ctx, "test", author.ID, false); err != nil || !ok {
+	if ok, err := s.CanPreviewUpload(ctx, g.ID, author.ID, false); err != nil || !ok {
 		t.Fatal("author preview", err)
 	}
 
-	if item, err := s.SharedVideo(ctx, code); err != nil || item.ObjectID != "test" {
+	if item, err := s.SharedVideo(ctx, code); err != nil || item.ObjectID != g.ID {
 		t.Fatal(item, err)
 	}
 	feed, err := s.ListRavshTOK(ctx, store.RavshTOKParams{Mode: "all", Platform: "all"})
