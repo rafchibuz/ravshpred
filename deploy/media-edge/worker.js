@@ -22,16 +22,17 @@ export default {
       const watch = url.pathname === '/video-storage/watch' && ['GET', 'HEAD'].includes(method);
       const put = url.pathname === '/video-storage/upload' && method === 'PUT';
       const poll = url.pathname === '/video-storage/upload/status' && method === 'GET';
-      if (url.origin !== site || !(watch || put || poll)) return deny(404);
+      const check = url.pathname === '/video-storage/check' && method === 'GET';
+      if (url.origin !== site || !(watch || put || poll || check)) return deny(404);
       const origin = request.headers.get('origin');
       if (origin && origin !== site) return deny(403);
       const client = request.headers.get('CF-Connecting-IP');
       if (!client || !(await env.REQUESTS.limit({ key: client })).success) return deny(429);
       const token = watch ? url.searchParams.get('token') : request.headers.get('authorization')?.match(/^Bearer (.+)$/)?.[1];
-      if (!await valid(token, watch ? 'watch' : 'upload', env.MEDIA_PUBLIC_KEY)) return deny(403);
+      if (!await valid(token, watch ? 'watch' : check ? 'check' : 'upload', env.MEDIA_PUBLIC_KEY)) return deny(403);
 
       const headers = new Headers();
-      let path = '/upload/status';
+      let path = check ? '/check' : '/upload/status';
       if (watch) {
         path = '/watch?token=' + token;
         const range = request.headers.get('range');
@@ -56,6 +57,11 @@ export default {
         await result.body?.cancel();
         return deny([400,403,404,409,410,413,416,422,503,507].includes(result.status) ? result.status : 502);
       }
+      if (check) {
+        const ready = result.headers.get('x-media-ready');
+        if (result.status !== 204 || !await valid(ready, 'ready', env.MEDIA_PUBLIC_KEY)) return deny(502);
+        return new Response(null, { status: 204, headers: { 'cache-control': 'no-store', 'x-media-ready': ready } });
+      }
       if (put || (poll && result.status === 202)) {
         if (![202, 204].includes(result.status)) return deny(502);
         return new Response(null, { status: result.status, headers: { 'cache-control': 'no-store' } });
@@ -69,10 +75,19 @@ export default {
       const safe = new Headers({
         'content-type': 'video/mp4', 'x-content-type-options': 'nosniff',
         'cross-origin-resource-policy': 'same-origin', 'referrer-policy': 'no-referrer',
-        'cache-control': result.headers.get('cache-control') || 'no-store',
+        'accept-ranges': 'bytes', 'cache-control': 'no-store',
       });
-      for (const name of ['accept-ranges', 'content-length', 'content-range', 'last-modified']) {
-        if (result.headers.has(name)) safe.set(name, result.headers.get(name));
+      const ttl = result.headers.get('cache-control')?.match(/^private, max-age=(\d{1,4})$/);
+      if (ttl) safe.set('cache-control', 'private, max-age=' + Math.min(Number(ttl[1]), 3600));
+      const size = result.headers.get('content-length');
+      if (size && /^\d{1,9}$/.test(size)) safe.set('content-length', size);
+      if (result.status === 206) {
+        const range = result.headers.get('content-range');
+        if (!/^bytes \d{1,9}-\d{1,9}\/\d{1,9}$/.test(range)) {
+          await result.body?.cancel();
+          return deny(502);
+        }
+        safe.set('content-range', range);
       }
       return new Response(method === 'HEAD' ? null : result.body, { status: result.status, headers: safe });
     } catch {

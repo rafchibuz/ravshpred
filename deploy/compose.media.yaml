@@ -11,7 +11,11 @@ services:
       MEDIA_SECRET: ${MEDIA_SECRET:?Set shared signing secret}
       MEDIA_ROOT: /data
     volumes:
-      - ${MEDIA_DIR:?Set dedicated storage directory}:/data
+      - type: bind
+        source: ${MEDIA_DIR:?Set dedicated storage directory}
+        target: /data
+        bind:
+          create_host_path: false
     read_only: true
     tmpfs:
       - /tmp:size=64m
@@ -22,7 +26,8 @@ services:
     pids_limit: 128
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1:8090/health"]
-      interval: 30s
+      start_period: 30s
+      interval: 10s
       timeout: 5s
       retries: 3
     logging:

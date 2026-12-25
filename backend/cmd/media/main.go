@@ -35,8 +35,8 @@ func main() {
 		fmt.Println(media.PublicKey(h.secret))
 		return
 	}
-	if err := os.MkdirAll(h.dir, 0700); err != nil {
-		log.Fatal(err)
+	if err := h.selfTest(); err != nil {
+		log.Fatal("media startup check failed, check /data, ffmpeg and ffprobe: ", err)
 	}
 	h.clean()
 	go func() {
@@ -90,6 +90,8 @@ func (h host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	switch {
+	case r.Method == "GET" && r.URL.Path == "/check":
+		h.check(w, r)
 	case r.Method == "GET" && r.URL.Path == "/health":
 		w.WriteHeader(200)
 	case (r.Method == "PUT" && r.URL.Path == "/upload") || (r.Method == "GET" && r.URL.Path == "/upload/status"):
@@ -239,7 +241,7 @@ func (h host) process(base string, g media.Grant) (string, error) {
 		return "", errors.New("Нужен корректный видеофайл до 3 минут")
 	}
 	// Decode and normalize on the media server. Check the actual result as well as input metadata.
-	cmd := exec.CommandContext(ctx, "ffmpeg", "-v", "error", "-nostdin", "-xerror", "-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,webm", "-threads", "2", "-i", src,
+	cmd := exec.CommandContext(ctx, "ffmpeg", "-v", "error", "-nostdin", "-filter_threads", "2", "-xerror", "-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,webm", "-threads", "2", "-i", src,
 		"-map", "0:V:0", "-map", "0:a:0?", "-map_metadata", "-1", "-map_chapters", "-1", "-t", "181",
 		"-vf", "scale=w='min(iw,1280)':h='min(ih,1280)':force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2,fps=30",
 		"-c:v", "libx264", "-pix_fmt", "yuv420p", "-threads", "2", "-preset", "veryfast", "-crf", "23", "-maxrate", "5M", "-bufsize", "10M", "-c:a", "aac", "-ac", "2", "-b:a", "128k", "-movflags", "+faststart", "-f", "mp4", out)

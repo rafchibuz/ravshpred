@@ -218,7 +218,13 @@ export async function loadWorkspace(role) {
 export const uploadHistory = offset => request('/owner/uploads?offset=' + offset);
 export const setUploadBlock = (user, blocked) => request('/owner/uploads/' + encodeURIComponent(user), { method: 'PUT', body: { blocked } });
 export const uploadsEnabled = () => request('/uploads').then((r) => !!r.enabled);
-export const sharedVideo = (code) => request('/shared/' + code).then((r) => r.data);
+export async function sharedVideo(code) {
+  const { data } = await request('/shared/' + code);
+  if (data.platform === 'upload' && !/^\/video-storage\/watch\?token=[\w-]+\.[\w-]{86}$/.test(data.url)) {
+    throw new Error('Недопустимый адрес видео');
+  }
+  return data;
+}
 
 export async function uploadFile(file, onProgress) {
   if (!file || !file.size || file.size > 200 * 1024 * 1024) throw new Error('Выберите видео до 200 МБ');

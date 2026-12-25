@@ -24,6 +24,14 @@ func main() {
 		logger.Error("configuration error", "error", err)
 		os.Exit(1)
 	}
+	if len(os.Args) == 2 && os.Args[1] == "-check-media" {
+		if err := checkMedia(cfg.MediaSecret, nil); err != nil {
+			logger.Error("media check failed", "error", err)
+			os.Exit(1)
+		}
+		logger.Info("media check passed")
+		return
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 

@@ -22,6 +22,7 @@ type uploadStore interface {
 
 func (s *Server) uploadRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/uploads", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
 		writeJSON(w, 200, map[string]bool{"enabled": s.mediaEnabled()})
 	})
 	mux.HandleFunc("GET /api/owner/uploads", s.manageUploads)
@@ -96,7 +97,7 @@ func (s *Server) submitUpload(w http.ResponseWriter, r *http.Request) {
 		video, err := s.store.CreateSubmission(r.Context(), store.CreateSubmissionInput{
 			AuthorID: actor.User.ID, ContentKind: "video", SourceType: "upload", CategoryID: category.ID,
 			Title: input.Title, Comment: input.Comment, ChannelTitle: "Видео зрителя", DailyLimit: settings.SubmissionDailyLimit,
-			SourceURL:       strings.TrimRight(s.cfg.BaseURL, "/") + "/api/uploads/preview/" + g.ID,
+			SourceURL:       "/api/uploads/preview/" + g.ID,
 			DurationSeconds: g.Seconds, Upload: &g,
 		})
 		if err != nil {
