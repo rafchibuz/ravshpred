@@ -189,24 +189,28 @@ func (s *Store) ratingAvatarURLs(ctx context.Context, userIDs []string) (map[str
 }
 
 func (s *Store) publishRatingSnapshot(ctx context.Context, key string, result domain.ViewerRating) error {
-	entries := result.Items
-	if len(result.Items) > 100 {
-		result.Items = result.Items[:100]
-	}
-	result.Me = nil
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback(ctx)
-	if _, err = tx.Exec(ctx, `INSERT INTO twitch_rating_snapshots(key,generated_at,payload) VALUES($1,$2,$3::jsonb)
+	return commitSnapshot(ctx, tx, key, result)
+}
+
+func commitSnapshot(ctx context.Context, tx pgx.Tx, key string, result domain.ViewerRating) error {
+	entries := result.Items
+	if len(result.Items) > 100 {
+		result.Items = result.Items[:100]
+	}
+	result.Me = nil
+	if _, err := tx.Exec(ctx, `INSERT INTO twitch_rating_snapshots(key,generated_at,payload) VALUES($1,$2,$3::jsonb)
 		ON CONFLICT(key) DO UPDATE SET generated_at=excluded.generated_at,payload=excluded.payload`, key, result.GeneratedAt, mustJSON(result)); err != nil {
 		return err
 	}
-	if _, err = tx.Exec(ctx, "DELETE FROM twitch_rating_snapshot_entries WHERE snapshot_key=$1", key); err != nil {
+	if _, err := tx.Exec(ctx, "DELETE FROM twitch_rating_snapshot_entries WHERE snapshot_key=$1", key); err != nil {
 		return err
 	}
-	_, err = tx.CopyFrom(ctx, pgx.Identifier{"twitch_rating_snapshot_entries"}, []string{"snapshot_key", "user_id", "payload"}, pgx.CopyFromSlice(len(entries), func(i int) ([]any, error) {
+	_, err := tx.CopyFrom(ctx, pgx.Identifier{"twitch_rating_snapshot_entries"}, []string{"snapshot_key", "user_id", "payload"}, pgx.CopyFromSlice(len(entries), func(i int) ([]any, error) {
 		return []any{key, entries[i].TwitchID, json.RawMessage(mustJSON(entries[i]))}, nil
 	}))
 	if err != nil {
@@ -385,6 +389,8 @@ func (s *Store) pendingRatingSnapshotJobs(ctx context.Context, state ratingSnaps
 	return jobs, nil
 }
 
+var errSnapshotBusy = errors.New("another worker is calculating a rating")
+
 // One dedicated connection bounds background work and cannot exhaust the HTTP pool.
 // The advisory transaction lock prevents duplicate workers across API instances.
 func (s *Store) RunRatingSnapshots(ctx context.Context, logger *slog.Logger) {
@@ -400,6 +406,7 @@ func (s *Store) RunRatingSnapshots(ctx context.Context, logger *slog.Logger) {
 	}
 	defer pool.Close()
 	worker := &Store{pool: pool}
+	retryAfter := map[ratingSnapshotJob]time.Time{}
 	for ctx.Err() == nil {
 		state, err := worker.ratingSnapshotState(ctx)
 		if err != nil {
@@ -424,6 +431,9 @@ func (s *Store) RunRatingSnapshots(ctx context.Context, logger *slog.Logger) {
 			logger.Debug("rating snapshots unchanged; refresh skipped")
 		}
 		for _, job := range jobs {
+			if time.Now().Before(retryAfter[job]) {
+				continue
+			}
 			if ctx.Err() != nil {
 				return
 			}
@@ -441,10 +451,15 @@ func (s *Store) RunRatingSnapshots(ctx context.Context, logger *slog.Logger) {
 				continue
 			}
 			started := time.Now()
-			jobCtx, cancel := context.WithTimeout(ctx, 90*time.Second)
+			jobCtx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 			err = worker.refreshRatingSnapshot(jobCtx, job.channel, job.period)
 			cancel()
+			if errors.Is(err, errSnapshotBusy) {
+				logger.Info("rating snapshot skipped: worker busy", "channel", job.channel, "period", job.period)
+				break
+			}
 			if err != nil {
+				retryAfter[job] = time.Now().Add(10 * time.Minute)
 				logger.Warn("rating snapshot refresh failed", "channel", job.channel, "period", job.period, "duration_ms", time.Since(started).Milliseconds(), "error", err)
 			} else {
 				logger.Info("rating snapshot refresh completed", "channel", job.channel, "period", job.period, "duration_ms", time.Since(started).Milliseconds())
@@ -473,23 +488,19 @@ func snapshotSince(period string, now time.Time) *time.Time {
 }
 
 func (s *Store) refreshRatingSnapshot(ctx context.Context, channel, period string) error {
-	// Use a session lock on the worker's sole connection; always release it before reuse.
-	conn, err := s.pool.Acquire(ctx)
+	// Keep ownership, source reads and publication on one connection.
+	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead})
 	if err != nil {
 		return err
 	}
+	defer tx.Rollback(ctx)
 	var locked bool
-	err = conn.QueryRow(ctx, "SELECT pg_try_advisory_lock(913572)").Scan(&locked)
-	if err != nil || !locked {
-		conn.Release()
+	if err = tx.QueryRow(ctx, "SELECT pg_try_advisory_xact_lock(913572)").Scan(&locked); err != nil {
 		return err
 	}
-	conn.Release()
-	defer func() {
-		cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		_, _ = s.pool.Exec(cleanup, "SELECT pg_advisory_unlock(913572)")
-	}()
+	if !locked {
+		return errSnapshotBusy
+	}
 	key := channel + ":" + period
 	channels := []string{"ravshann", "ravshanbtw"}
 	if channel != "all" {
@@ -501,10 +512,10 @@ func (s *Store) refreshRatingSnapshot(ctx context.Context, channel, period strin
 		start, end := domain.RecapWindow()
 		since, until = &start, &end
 	}
-	result, err := s.viewerRatingBetween(ctx, channels, since, until, period == "last_stream", "", 0)
+	result, err := calculateRating(ctx, tx, channels, since, until, period == "last_stream", "", 0)
 	if err != nil {
 		return fmt.Errorf("calculate snapshot: %w", err)
 	}
 	result.Channel, result.Period = channel, period
-	return s.publishRatingSnapshot(ctx, key, result)
+	return commitSnapshot(ctx, tx, key, result)
 }
