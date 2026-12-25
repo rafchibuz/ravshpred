@@ -439,6 +439,14 @@ export function loadStreamer() {
   return request('/streamer').then((payload) => payload.data || null);
 }
 
+export function carProposals(query, offset, signal) {
+  return request('/owner/year/cars?' + new URLSearchParams({ q: query, offset }), { signal, cache: 'no-store' });
+}
+
+export function mergeCars(from, keep) {
+  return request('/owner/year/cars', { method: 'POST', body: { from, keep } });
+}
+
 export function loadNominations(mine) {
   return request('/year/nominations' + (mine ? '?mine=1' : ''));
 }

@@ -156,6 +156,15 @@ func (s *Server) nominations(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		mine = map[string]string{key: n.ID}
+		if key == "car" {
+			// Merged proposals can resolve to a different candidate.
+			choices, err := db.MyNominations(r.Context(), actor.User.ID)
+			if err != nil {
+				s.internalError(w, err)
+				return
+			}
+			mine[key] = choices[key]
+		}
 	} else if r.URL.Query().Get("mine") == "1" {
 		if actor, err := s.actor(r); err == nil && actor != nil {
 			mine, err = db.MyNominations(r.Context(), actor.User.ID)

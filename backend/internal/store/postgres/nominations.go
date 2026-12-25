@@ -58,7 +58,12 @@ func (s *Store) Nominate(ctx context.Context, voter, key string, n domain.Nomine
 	if _, err = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(2026,hashtext($1))`, key); err != nil {
 		return err
 	}
-	if _, err = tx.Exec(ctx, `INSERT INTO recap_2026_profiles(twitch_id,login,avatar,url,channel) VALUES($1,$2,$3,$4,$5)
+	if key == "car" {
+		n.ID, err = recordCar(ctx, tx, voter, n)
+		if err != nil {
+			return err
+		}
+	} else if _, err = tx.Exec(ctx, `INSERT INTO recap_2026_profiles(twitch_id,login,avatar,url,channel) VALUES($1,$2,$3,$4,$5)
  ON CONFLICT(twitch_id) DO UPDATE SET login=excluded.login,avatar=excluded.avatar,updated_at=now()
  WHERE recap_2026_profiles.updated_at<=now()-interval '24 hours' OR recap_2026_profiles.login<>excluded.login
  OR (recap_2026_profiles.avatar='' AND excluded.avatar<>'')`, n.ID, n.Login, n.Avatar, n.URL, n.Channel); err != nil {
@@ -121,6 +126,7 @@ func (s *Store) nominationRows(ctx context.Context, categories []domain.Nominati
 		categories[i].Leaders = []domain.Nominee{}
 	}
 	rows, err := s.pool.Query(ctx, `SELECT k.category,coalesce(t.total,0),p.twitch_id,p.login,p.avatar,p.url,p.channel,c.votes,
+ CASE WHEN k.category='car' THEN (SELECT count(*) FROM recap_2026_cars WHERE merged_into IS NOT NULL) ELSE 0 END,
  (SELECT json_agg(json_build_object('login',u.twitch_login,'avatar',u.avatar_url) ORDER BY u.twitch_login)
     FROM recap_2026_choice b JOIN users u ON u.id=b.voter
     WHERE b.category=k.category AND b.candidate=c.candidate)
@@ -141,13 +147,14 @@ func (s *Store) nominationRows(ctx context.Context, categories []domain.Nominati
 	defer rows.Close()
 	for rows.Next() {
 		var key string
-		var total int
+		var total, merges int
 		var n domain.Nominee
-		if err := rows.Scan(&key, &total, &n.ID, &n.Login, &n.Avatar, &n.URL, &n.Channel, &n.Votes, &n.Streamers); err != nil {
+		if err := rows.Scan(&key, &total, &n.ID, &n.Login, &n.Avatar, &n.URL, &n.Channel, &n.Votes, &merges, &n.Streamers); err != nil {
 			return err
 		}
 		c := index[key]
 		c.Total = total
+		c.Merges = merges
 		if len(c.Leaders) < limit {
 			c.Leaders = append(c.Leaders, n)
 		} else {

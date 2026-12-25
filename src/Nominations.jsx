@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { loadNominations, nominate, searchChatters, nominationPage, searchStreamers } from './api.js';
 import { Heart, Play } from 'lucide-react';
 import { normalizePlate, validPlate } from './plate.js';
+import CarProposals from './CarProposals.jsx';
 import './nominations.css';
 
 export default function Nominations({ actor, onLogin }) {
@@ -10,21 +11,27 @@ export default function Nominations({ actor, onLogin }) {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState(null);
   const revision = useRef(0);
+  const [manageCars, setManageCars] = useState(false);
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     let active = true;
     let loading = false;
     let initial = true;
+    let lastMerge = 0;
     const refresh = async () => {
       if (loading || document.hidden) return;
       const version = revision.current;
       loading = true;
       try {
-        const response = await loadNominations(initial && !!actor);
+        let response = await loadNominations(initial && !!actor);
+        const merges = response.data?.find(c => c.key === 'car')?.merges || 0;
+        if (!initial && actor && merges !== lastMerge) response = await loadNominations(true);
         if (!active || version !== revision.current) return;
         if (!Array.isArray(response.data)) throw new Error('Голосование пока недоступно');
         setResults(response);
-        if (initial) setMine(response.mine || {});
+        if (initial || response.mine) setMine(response.mine || {});
+        lastMerge = merges;
         initial = false;
         setError((e) => e?.key ? e : null);
       } catch (e) {
@@ -35,7 +42,7 @@ export default function Nominations({ actor, onLogin }) {
     const timer = setInterval(refresh, 20000);
     document.addEventListener('visibilitychange', refresh);
     return () => { active = false; clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
-  }, [actor?.id]);
+  }, [actor?.id, reload]);
 
   async function vote(key, answer) {
     if (!actor) return onLogin();
@@ -60,6 +67,7 @@ export default function Nominations({ actor, onLogin }) {
       <div className="year-channels ballot-groups">
         <button aria-pressed={group === 'viewer'} onClick={() => setGroup('viewer')}>Зрители</button>
         <button aria-pressed={group === 'streamer'} onClick={() => setGroup('streamer')}>Стримеры и события</button>
+        {group === 'streamer' && actor?.role === 'owner' && <button onClick={() => setManageCars(true)}>Предложения машин</button>}
         <small>{results.open ? 'Один голос в каждой номинации · выбор можно изменить' : 'Голосование закрыто'}</small>
       </div>
       <p className="ballot-note">Лайк засчитывается как голос. Проценты считаются по зрителям, аватарки справа показывают выбор стримеров.</p>
@@ -67,13 +75,15 @@ export default function Nominations({ actor, onLogin }) {
         <article className="panel ballot" key={c.key}>
           <div className="ballot-title"><h2>{c.title}</h2><p>{c.hint}</p></div>
           <div className="ballot-caption"><span>Голосов зрителей · {c.total.toLocaleString('ru-RU')}</span><span>Стримеры</span></div>
-          <Ranking category={c} mine={mine[c.key]} show={setMedia} disabled={!results.open || !!busy}
+          <Ranking key={c.merges || 0} category={c} mine={mine[c.key]} show={setMedia} disabled={!results.open || !!busy}
             onVote={id => vote(c.key, { id })} />
           {results.open && (actor ? <BallotForm category={c} results={results} busy={!!busy} saving={busy === c.key}
             vote={value => vote(c.key, value)} /> : <button className="primary-btn" onClick={onLogin}>Войти через Twitch</button>)}
           {error?.key === c.key && <small role="alert" className="red-text">{error.message}</small>}
         </article>)}</section>
     </>}
+    {manageCars && actor?.role === 'owner' && <CarProposals close={() => setManageCars(false)}
+      refresh={() => { revision.current++; setReload(n => n + 1); }} />}
     {media && <NomineeDetails item={media} close={() => setMedia(null)} />}
   </>;
 }

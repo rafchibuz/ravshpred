@@ -57,3 +57,19 @@
 .chatter-options button:hover, .chatter-options button[aria-selected=true] { background: #413067; }
 .chatter-options img, .chatter-options b { display: grid; place-items: center; width: 26px; flex: 0 0 26px; height: 26px; border-radius: 50%; background: #464169; }
 .year-page:has(.chatter-options) { padding-bottom: 235px; }
+
+.car-proposals { color:#f1f0fc; background:#191928; padding:20px; border-radius:16px; border:1px solid #494762; width:min(94vw,610px); max-height:92dvh; overflow-wrap:anywhere; }
+.car-proposals::backdrop { background:#080719cf; }
+.car-proposals h2 { font-size:19px; margin:0; }
+.car-proposals header,.car-proposals footer,.car-proposal-list button { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.car-proposals header,.car-proposals footer { flex-wrap:wrap; }
+.car-proposals input { width:100%; }
+.car-proposals p,.car-proposal-list small { color:#b8bad2; font-size:13px; line-height:1.5; }
+.car-proposal-list { max-height:36dvh; overflow:auto; overscroll-behavior:contain; margin:12px 0; }
+.car-proposal-list button { width:100%; background:none; text-align:left; border-radius:9px; padding:10px; font-size:14px; color:inherit; }
+.car-proposal-list button:hover { background:#29273a; }
+.car-proposal-list button[aria-pressed=true] { background:#433467; }
+.car-proposal-list small { display:block; margin-top:4px; }
+.car-proposal-list strong,.car-proposals [role=status] { color:#a4ecdc; font-size:12px; }
+.car-proposals section { border-top:1px solid #393951; }
+.car-proposals [role=alert] { color:#ffa387; }

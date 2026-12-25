@@ -66,3 +66,19 @@ CREATE INDEX IF NOT EXISTS recap_choices_by_candidate ON recap_2026_choice(categ
 CREATE INDEX IF NOT EXISTS recap_2026_login_prefix
     ON twitch_rating_snapshot_entries ((lower(payload->>'login') COLLATE "C"), user_id)
     WHERE snapshot_key='all:2026';
+
+-- Car labels are public. Authorship and merge history are visible only to the owner.
+CREATE TABLE IF NOT EXISTS recap_2026_cars (
+    candidate text PRIMARY KEY REFERENCES recap_2026_profiles(twitch_id),
+    submitted_by uuid REFERENCES users(id) ON DELETE SET NULL,
+    merged_into text REFERENCES recap_2026_cars(candidate),
+    merged_by uuid REFERENCES users(id) ON DELETE SET NULL,
+    merged_at timestamptz,
+    CHECK (starts_with(candidate, 'car:') AND candidate IS DISTINCT FROM merged_into)
+);
+CREATE INDEX IF NOT EXISTS recap_car_merges ON recap_2026_cars(merged_into) WHERE merged_into IS NOT NULL;
+-- Pre-existing options have no known submitter.
+INSERT INTO recap_2026_cars(candidate)
+SELECT twitch_id FROM recap_2026_profiles WHERE twitch_id LIKE 'car:%'
+ON CONFLICT DO NOTHING;
+CREATE INDEX IF NOT EXISTS recap_car_labels ON recap_2026_profiles(lower(login)) WHERE twitch_id LIKE 'car:%';

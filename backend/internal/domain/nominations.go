@@ -15,7 +15,16 @@ type Nominee struct {
 	Streamers []StreamerVote `json:"streamers,omitempty"`
 }
 
+type CarProposal struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Author    string `json:"author"`
+	Votes     int    `json:"votes"`
+	Streamers int    `json:"streamers"`
+}
+
 type Nomination struct {
+	Merges  int       `json:"merges,omitempty"`
 	Kind    string    `json:"kind"`
 	Hint    string    `json:"hint"`
 	Key     string    `json:"key"`
