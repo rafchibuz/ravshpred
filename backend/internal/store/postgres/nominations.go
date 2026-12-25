@@ -12,18 +12,30 @@ import (
 var nominationsSchema string
 
 // Search and validate selections against the complete snapshot, including ranks beyond 100.
-const nomineeFields = `SELECT e.user_id,lower(e.payload->>'login'),
+// During the first annual build, use only viewers with confirmed activity
+// inside the recap window. Autocomplete and voting must agree on eligibility.
+const nomineeFields = `WITH candidates AS (
+ SELECT user_id,payload FROM twitch_rating_snapshot_entries WHERE snapshot_key='all:2026'
+ UNION ALL
+ SELECT user_id,payload FROM twitch_rating_snapshot_entries
+ WHERE snapshot_key='all:all'
+ AND NOT EXISTS (SELECT 1 FROM twitch_rating_snapshot_entries WHERE snapshot_key='all:2026')
+ AND (payload->>'last_activity')::timestamptz >= $2
+ AND (payload->>'last_activity')::timestamptz < $3
+)
+ SELECT e.user_id,lower(e.payload->>'login'),
  COALESCE(NULLIF(p.avatar_url,''),NULLIF(e.payload->>'avatar_url',''),NULLIF(u.avatar_url,''),n.avatar,'')
- FROM twitch_rating_snapshot_entries e
+ FROM candidates e
  LEFT JOIN twitch_rating_profiles p ON p.user_id=e.user_id
  LEFT JOIN users u ON u.twitch_id=e.user_id AND u.deleted_at IS NULL
  LEFT JOIN recap_2026_profiles n ON n.twitch_id=e.user_id
- WHERE e.snapshot_key='all:2026' `
+ WHERE true `
 
 func (s *Store) FindChatters(ctx context.Context, prefix string) ([]domain.Nominee, error) {
+	start, end := domain.RecapWindow()
 	rows, err := s.pool.Query(ctx, nomineeFields+`
  AND lower(e.payload->>'login') COLLATE "C" >= $1 AND lower(e.payload->>'login') COLLATE "C" < $1||'{'
- ORDER BY lower(e.payload->>'login') COLLATE "C",e.user_id LIMIT 8`, prefix)
+ ORDER BY lower(e.payload->>'login') COLLATE "C",e.user_id LIMIT 8`, prefix, start, end)
 	if err != nil {
 		return nil, err
 	}
@@ -41,7 +53,8 @@ func (s *Store) FindChatters(ctx context.Context, prefix string) ([]domain.Nomin
 
 func (s *Store) Chatter(ctx context.Context, id string) (domain.Nominee, error) {
 	var n domain.Nominee
-	err := s.pool.QueryRow(ctx, nomineeFields+" AND e.user_id=$1", id).Scan(&n.ID, &n.Login, &n.Avatar)
+	start, end := domain.RecapWindow()
+	err := s.pool.QueryRow(ctx, nomineeFields+" AND e.user_id=$1", id, start, end).Scan(&n.ID, &n.Login, &n.Avatar)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return n, nil
 	}

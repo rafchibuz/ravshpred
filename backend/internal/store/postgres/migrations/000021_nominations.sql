@@ -62,7 +62,10 @@ BEGIN
 END $$;
 CREATE INDEX IF NOT EXISTS recap_choices_by_candidate ON recap_2026_choice(category,candidate);
 
--- Only the combined annual snapshot participates in autocomplete.
+-- Keep prefix search indexed while the first annual snapshot is being built.
+CREATE INDEX IF NOT EXISTS recap_all_login_prefix
+    ON twitch_rating_snapshot_entries ((lower(payload->>'login') COLLATE "C"), user_id)
+    WHERE snapshot_key='all:all';
 CREATE INDEX IF NOT EXISTS recap_2026_login_prefix
     ON twitch_rating_snapshot_entries ((lower(payload->>'login') COLLATE "C"), user_id)
     WHERE snapshot_key='all:2026';

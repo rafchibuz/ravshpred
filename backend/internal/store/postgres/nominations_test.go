@@ -104,3 +104,34 @@ func TestFindChatters(t *testing.T) {
 		t.Fatal(n, err)
 	}
 }
+
+func TestBallotBeforeFirstAnnualSnapshot(t *testing.T) {
+	s := testDatabase(t)
+	ctx := context.Background()
+	_, err := s.pool.Exec(ctx, `INSERT INTO twitch_rating_snapshots VALUES ('all:all',now(),'{}'),('all:2026',now(),'{}');
+ INSERT INTO twitch_rating_snapshot_entries VALUES
+ ('all:all','1','{"login":"cat_one","last_activity":"2025-12-31T21:00:00Z"}'),
+ ('all:all','2','{"login":"cat_two","last_activity":"2025-12-31T20:59:59Z"}'),
+ ('all:all','3','{"login":"cat_three","last_activity":"2026-12-31T21:00:00Z"}')`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"1", "4"} {
+		list, err := s.FindChatters(ctx, "cat_")
+		if err != nil || len(list) != 1 || list[0].ID != id {
+			t.Fatal(list, err)
+		}
+		for _, uid := range []string{"1", "2", "3", "4"} {
+			n, err := s.Chatter(ctx, uid)
+			if err != nil || (uid == id) != (n.ID == uid) {
+				t.Fatal(n, err)
+			}
+		}
+		if id == "1" {
+			_, err = s.pool.Exec(ctx, `INSERT INTO twitch_rating_snapshot_entries VALUES ('all:2026','4','{"login":"cat_four"}')`)
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+}

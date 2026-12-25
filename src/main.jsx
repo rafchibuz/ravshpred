@@ -1133,20 +1133,18 @@ function StreamClipsStrip({ streamer, navigate }) {
   </section>;
 }
 
-function YearReview({ actor, onLogin }) {
-  const [tab, setTab] = useState('clips');
+function YearReview({ actor, onLogin, tab, navigate }) {
   return <main className="main-content year-page">
     <header className="year-hero"><WinterScene />
       <div className="eyebrow"><Sparkles size={14} /> RAVSHANN</div>
       <h1>ИТОГИ ГОДА <span>2026</span></h1>
     </header>
     <nav className="year-tabs" aria-label="Итоги года">
-      {[['clips', 'Топ клипов'], ['rating', 'Рейтинг зрителей'], ['nominations', 'Номинации']].map(([key, title]) =>
-        <button key={key} aria-pressed={tab === key} onClick={() => setTab(key)}>{title}</button>)}
+      {[['nominations', 'Номинации'], ['clips', 'Топ клипов']].map(([key, title]) =>
+        <button key={key} aria-pressed={tab === key} onClick={() => navigate(key === 'clips' ? 'year/clips' : 'year')}>{title}</button>)}
     </nav>
     {tab === 'clips' && <YearClips />}
     {tab === 'nominations' && <Nominations key={actor?.id} actor={actor} onLogin={onLogin} />}
-    {tab === 'rating' && <ViewerRatingView annual actor={actor} onLogin={onLogin} />}
   </main>;
 }
 
@@ -3633,7 +3631,8 @@ function App() {
   };
   const openAuth = () => setAuthOpen(true);
   const localTwitchLogin = () => {
-    window.location.assign('/api/auth/twitch/start?return_to=/');
+    const returnTo = route === 'year' ? '/#/year' : '/';
+    window.location.assign('/api/auth/twitch/start?return_to=' + encodeURIComponent(returnTo));
   };
   const signOut = async () => {
     await api.logout().catch(() => {});
@@ -3806,7 +3805,7 @@ function App() {
   };
   let page;
   if (route === 'home') page = <StreamerHome streamer={state.streamer} navigate={navigate} />;
-  else if (route === 'year') page = <YearReview actor={sessionUser} onLogin={openAuth} />;
+  else if (route === 'year' || route === 'year/clips') page = <YearReview actor={sessionUser} onLogin={openAuth} tab={route === 'year' ? 'nominations' : 'clips'} navigate={navigate} />;
   else if (route === 'clips') page = <TwitchClipsView />;
   else if (route === 'ravshtok') page = <RavshTOKView actor={sessionUser} role={role} onLogin={openAuth} notify={notify} />;
   else if (route === 'vods') page = <TwitchVodsView navigate={navigate} />;
@@ -3828,7 +3827,7 @@ function App() {
 
   return (
     <div className="app-shell">
-      <Sidebar route={route} navigate={navigate} role={role} unread={unread} actor={actor} castingAccess={Boolean(sessionUser?.casting_access)} collapsed={sidebarCollapsed} onToggle={toggleSidebar} />
+      <Sidebar route={route === 'year/clips' ? 'year' : route} navigate={navigate} role={role} unread={unread} actor={actor} castingAccess={Boolean(sessionUser?.casting_access)} collapsed={sidebarCollapsed} onToggle={toggleSidebar} />
       <div className={`app-body ${route === 'ravshtok' ? 'ravshtok-body' : ''}`}>
         <Topbar role={role} search={search} setSearch={setSearch} navigate={navigate} openAuth={openAuth} onSignOut={signOut} unread={unread} actor={actor} />
         {page}
