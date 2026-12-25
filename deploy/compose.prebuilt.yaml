@@ -1,0 +1,10 @@
+# Supply only to compose build. Use the normal compose file for up/exec.
+services:
+  api:
+    build:
+      context: ${SITE_PACKAGE:?Missing verified package directory}
+      dockerfile: api.Dockerfile
+  frontend:
+    build:
+      context: ${SITE_PACKAGE:?Missing verified package directory}
+      dockerfile: frontend.Dockerfile

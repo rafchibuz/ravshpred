@@ -41,6 +41,41 @@ set_uploads() {
   site up -d --no-deps --no-build api
   ready "$value"
 }
+prepare_bundle() {
+  local archive=$1 expected=$2 arch digest
+  [[ -f $archive && $expected =~ ^[0-9a-f]{64}$ ]] || fail "Supply the local archive and its expected SHA-256"
+  digest=$(sha256sum -- "$archive")
+  [[ ${digest%% *} == "$expected" ]] || fail "Wrong archive checksum"
+  case "$(uname -m)" in
+    x86_64) arch=amd64 ;;
+    aarch64|arm64) arch=arm64 ;;
+    *) fail "Unsupported CPU architecture" ;;
+  esac
+  export SITE_PACKAGE="$snapshot/prebuilt"
+  mkdir "$SITE_PACKAGE"
+  tar --no-same-owner -xzf "$archive" -C "$SITE_PACKAGE" revision "api-$arch" dist
+  [[ $(cat "$SITE_PACKAGE/revision") == "$(git rev-parse HEAD)" ]] || fail "Checkout does not match package revision"
+  [[ -s "$SITE_PACKAGE/api-$arch" && -s "$SITE_PACKAGE/dist/index.html" ]] || fail "Incomplete package"
+  mv "$SITE_PACKAGE/api-$arch" "$SITE_PACKAGE/api"
+  chmod -R u=rwX,go=rX "$SITE_PACKAGE/dist"
+  cp deploy/prebuilt/*.Dockerfile deploy/Caddyfile "$SITE_PACKAGE/"
+  site -f deploy/compose.prebuilt.yaml config --quiet
+  echo "Package verified for linux/$arch"
+}
+backup_for_prebuilt() {
+  local free limit partial="$snapshot/site.dump.partial"
+  free=$(df -Pk "$snapshot" | awk 'END { print $4 }')
+  [[ $free =~ ^[0-9]+$ && $free -gt 2097152 ]] || fail "Insufficient space to back up the database while retaining 2 GiB"
+  # Bound this write even when the compressed size is unknown. A truncated
+  # dump must never be treated as a successful backup.
+  limit=$(( (free - 2097152) * 1024 ))
+  if ! site exec -T postgres pg_dump -U ravshann -d ravshann -Fc -Z 6 --no-owner --no-privileges |
+      head -c "$limit" > "$partial" || [[ $(wc -c < "$partial") -ge $limit ]]; then
+    rm -f -- "$partial"
+    fail "Dump failed or reached disk reserve. Running site was not replaced."
+  fi
+  mv "$partial" "$snapshot/site.dump"
+}
 case "${1:-}" in
   storage)
     [[ -f .env.media ]] || fail "Missing .env.media"
@@ -68,20 +103,37 @@ case "${1:-}" in
     echo "MEDIA_PUBLIC_KEY for Wrangler"
     storage exec -T media media-server -public-key
     ;;
-  site)
+  site|prebuilt)
+    build_config=()
+    if [[ $1 == prebuilt ]]; then
+      [[ $# == 3 ]] || fail "Usage: bash deploy/scripts/release.sh prebuilt ARCHIVE SHA256"
+      build_config=(-f deploy/compose.prebuilt.yaml)
+    fi
     [[ -f .env ]] || fail "Missing existing site .env"
     chmod 600 .env
-    one_value .env MEDIA_ENABLED false
+    # The previous site release had no upload setting. Compose defaults to false.
+    if grep -Eq '^[[:space:]]*(export[[:space:]]+)?MEDIA_ENABLED[[:space:]]*=' .env; then
+      one_value .env MEDIA_ENABLED false
+    fi
     one_value .env APP_BASE_URL 'https://ravshan\.tv'
     one_value .env FRONTEND_URL 'https://ravshan\.tv'
     one_value .env TWITCH_REDIRECT_URL 'https://ravshan\.tv/api/auth/twitch/callback'
     site config --quiet
     save_env
-    site exec -T postgres pg_dump -U ravshann -d ravshann -Fc --no-owner --no-privileges > "$snapshot/site.dump"
+    if [[ $1 == prebuilt ]]; then
+      prepare_bundle "$2" "$3"
+      backup_for_prebuilt
+    else
+      site exec -T postgres pg_dump -U ravshann -d ravshann -Fc --no-owner --no-privileges > "$snapshot/site.dump"
+    fi
     site exec -T postgres pg_restore --list < "$snapshot/site.dump" >/dev/null
     (cd "$snapshot" && sha256sum site.dump > site.dump.sha256 && sha256sum -c site.dump.sha256)
-    site build api
-    site build frontend
+    site "${build_config[@]}" build api
+    site "${build_config[@]}" build frontend
+    if [[ $1 == prebuilt ]]; then
+      available=$(df -Pk "$snapshot" | awk 'END { print $4 }')
+      [[ $available =~ ^[0-9]+$ && $available -ge 1572864 ]] || fail "Less than 1.5 GiB remains. Site containers unchanged."
+    fi
     site up -d --no-deps --no-build api frontend
     ready false
     ;;
@@ -97,5 +149,5 @@ case "${1:-}" in
     fi
     ;;
   disable) set_uploads false ;;
-  *) fail "Usage: bash deploy/scripts/release.sh storage MOUNT | site | check | enable | disable" ;;
+  *) fail "Usage: bash deploy/scripts/release.sh storage MOUNT | site | prebuilt ARCHIVE SHA256 | check | enable | disable" ;;
 esac
