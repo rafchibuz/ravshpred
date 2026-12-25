@@ -40,12 +40,48 @@ func TestNominationChangesAndTopFour(t *testing.T) {
 	if err := s.NominationLeaders(ctx, result); err != nil {
 		t.Fatal(err)
 	}
-	if result[0].Choice == nil || result[0].Choice.ID != "6" || result[0].Total != 6 || len(result[0].Leaders) != 4 || result[0].Leaders[0].Votes != 2 {
+	if result[0].Total != 6 || len(result[0].Leaders) != 4 || result[0].Leaders[0].Votes != 2 {
 		t.Fatal(result)
 	}
+	page, err := s.NominationPage(ctx, "viewer", 4)
+	if err != nil || len(page.Leaders) != 1 || page.Leaders[0].ID != "6" || len(page.Leaders[0].Streamers) != 1 || !result[0].More {
+		t.Fatal(page, err)
+	}
 	mine, err := s.MyNominations(ctx, first)
-	if err != nil || mine["viewer"] != "test2" {
+	if err != nil || mine["viewer"] != "2" {
 		t.Fatal(mine, err)
+	}
+}
+
+func TestStreamerBallotsAndSuggestions(t *testing.T) {
+	s := testDatabase(t)
+	ctx := context.Background()
+	n := domain.Nominee{ID: "streamer:new_star", Login: "new_star", URL: "https://example.org", Channel: "New"}
+	for i, login := range []string{"ravshann", "steel", "guest"} {
+		u, err := s.UpsertTwitchUser(ctx, fmt.Sprint(i+100), login, login, "https://images.example.org/"+login)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = s.Nominate(ctx, u.ID, "gta", n, i < 2); err != nil {
+			t.Fatal(err)
+		}
+		if i == 1 {
+			p, err := s.NominationPage(ctx, "gta", 0)
+			if err != nil || len(p.Leaders) != 1 || p.Total != 0 || len(p.Leaders[0].Streamers) != 2 || p.Leaders[0].Streamers[0].Avatar == "" {
+				t.Fatal(p, err)
+			}
+		}
+	}
+	if _, err := s.pool.Exec(ctx, nominationsSchema); err != nil {
+		t.Fatal(err)
+	}
+	p, err := s.NominationPage(ctx, "gta", 0)
+	if err != nil || p.Total != 1 || len(p.Leaders) != 1 || len(p.Leaders[0].Streamers) != 2 || p.Leaders[0].Votes != 1 || p.Leaders[0].Channel != "New" {
+		t.Fatal(p, err)
+	}
+	list, err := s.StreamerSuggestions(ctx, "new_")
+	if err != nil || len(list) != 1 || list[0] != "new_star" {
+		t.Fatal(list, err)
 	}
 }
 

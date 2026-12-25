@@ -397,6 +397,23 @@ func (c *Client) UserByLogin(ctx context.Context, login string) (User, error) {
 	return response.Data[0], nil
 }
 
+func (c *Client) ClipByID(ctx context.Context, id string) (Clip, error) {
+	get, err := c.appHelix(ctx)
+	if err != nil {
+		return Clip{}, err
+	}
+	var response struct {
+		Data []Clip `json:"data"`
+	}
+	if err = get("https://api.twitch.tv/helix/clips?id="+url.QueryEscape(id), &response); err != nil {
+		return Clip{}, err
+	}
+	if len(response.Data) != 1 || response.Data[0].ID != id {
+		return Clip{}, errors.New("twitch clip not found")
+	}
+	return response.Data[0], nil
+}
+
 func (c *Client) VideoByID(ctx context.Context, id string) (Video, error) {
 	get, err := c.appHelix(ctx)
 	if err != nil {

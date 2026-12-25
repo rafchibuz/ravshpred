@@ -42,6 +42,26 @@ CREATE TABLE IF NOT EXISTS recap_2026_choice (
     candidate text NOT NULL REFERENCES recap_2026_profiles(twitch_id)
 );
 
+ALTER TABLE recap_2026_profiles ADD COLUMN IF NOT EXISTS url text NOT NULL DEFAULT '';
+ALTER TABLE recap_2026_profiles ADD COLUMN IF NOT EXISTS channel text NOT NULL DEFAULT '';
+
+-- Preserve the existing choice by Ravshan and split off earlier streamer ballots once.
+DO $$
+BEGIN
+ IF EXISTS (SELECT FROM pg_constraint WHERE conrelid='recap_2026_choice'::regclass
+            AND contype='p' AND cardinality(conkey)=1) THEN
+   ALTER TABLE recap_2026_choice DROP CONSTRAINT recap_2026_choice_pkey,
+       ADD PRIMARY KEY(category,voter);
+   WITH moved AS (
+     DELETE FROM recap_2026_votes v USING users u WHERE u.id=v.voter
+       AND u.twitch_id IS NOT NULL AND lower(u.twitch_login) IN
+       ('ravshann','steel','renatko','tadzh','dedadam','beton011','murobenzoo','dankzlv','vitollo_13','blslan','tengoone')
+     RETURNING v.category,v.voter,v.candidate
+   ) INSERT INTO recap_2026_choice SELECT * FROM moved ON CONFLICT DO NOTHING;
+ END IF;
+END $$;
+CREATE INDEX IF NOT EXISTS recap_choices_by_candidate ON recap_2026_choice(category,candidate);
+
 -- Only the combined annual snapshot participates in autocomplete.
 CREATE INDEX IF NOT EXISTS recap_2026_login_prefix
     ON twitch_rating_snapshot_entries ((lower(payload->>'login') COLLATE "C"), user_id)

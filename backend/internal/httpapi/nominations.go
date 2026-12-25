@@ -12,27 +12,43 @@ import (
 )
 
 var categories2026 = []domain.Nomination{
-	{Key: "viewer", Title: "Зритель года"},
-	{Key: "air", Title: "Воздух года", Hint: "Обещал зайти на пять минут и пропал до следующего года."},
-	{Key: "stories", Title: "Пиздабол года"},
-	{Key: "fail", Title: "Даун года"},
-	{Key: "spam", Title: "Спаммер года"},
-	{Key: "favorite", Title: "Любимчик года"},
-	{Key: "vip", Title: "Випер года"},
-	{Key: "mod", Title: "Модератор года"},
-	{Key: "annoyance", Title: "Заёба года"},
-	{Key: "whiner", Title: "Нытик года"},
-	{Key: "pzr", Title: "ПЗР года", Hint: "Пизда затмила разум. Его встречали в чате у каждой стримерши на Twitch."},
-	{Key: "comeback", Title: "Камбэк года", Hint: "Вернулся после долгой паузы, и чат сразу его узнал."},
-	{Key: "context", Title: "Контекст года", Hint: "Помнит, откуда пошёл любой локальный мем."},
-	{Key: "night", Title: "Ночной дозор", Hint: "Досидел до конца даже на самых долгих стримах."},
-	{Key: "memes", Title: "Мемолог года"},
-	{Key: "clips", Title: "Клипмейкер года"},
-	{Key: "chat", Title: "Душа чата"},
+	{Key: "viewer", Title: "Зритель года", Hint: "Кого без подсказки узнают и чат, и Равшан?", Kind: "viewer"},
+	{Key: "air", Title: "Воздух года", Hint: "Кто обещал зайти на пять минут и пропал до следующего года?", Kind: "viewer"},
+	{Key: "stories", Title: "Пиздабол года", Hint: "У кого каждая история правдивее предыдущей, пока не открыли логи?", Kind: "viewer"},
+	{Key: "fail", Title: "Даун года", Hint: "Чей нелепый фейл чат вспоминает до сих пор?", Kind: "viewer"},
+	{Key: "spam", Title: "Спаммер года", Hint: "Кто в одиночку может заполнить весь экран чата?", Kind: "viewer"},
+	{Key: "favorite", Title: "Любимчик года", Hint: "Кому Равшан прощает даже самый лютый вброс?", Kind: "viewer"},
+	{Key: "vip", Title: "Випер года", Hint: "Кто носил ромбик с особым шиком?", Kind: "viewer"},
+	{Key: "mod", Title: "Модератор года", Hint: "Кто спасал чат, когда остальные уже сдались?", Kind: "viewer"},
+	{Key: "annoyance", Title: "Заёба года", Hint: "Кто добился ответа, задав один вопрос сотню раз?", Kind: "viewer"},
+	{Key: "whiner", Title: "Нытик года", Hint: "Кому весь год были не те игры, звук и время стрима?", Kind: "viewer"},
+	{Key: "pzr", Title: "ПЗР года", Hint: "Кого можно встретить в чате у каждой стримерши на Twitch?", Kind: "viewer"},
+	{Key: "comeback", Title: "Камбэк года", Hint: "Кто вернулся после долгой паузы так, будто и не уходил?", Kind: "viewer"},
+	{Key: "context", Title: "Контекст года", Hint: "Кто помнит, откуда пошёл любой локальный мем?", Kind: "viewer"},
+	{Key: "night", Title: "Ночной дозор", Hint: "Кто досиживал до конца даже на самых долгих стримах?", Kind: "viewer"},
+	{Key: "memes", Title: "Мемолог года", Hint: "Кто превращал случайные фразы Равшана в мемы?", Kind: "viewer"},
+	{Key: "clips", Title: "Клипмейкер года", Hint: "Кто успевал вырезать лучшее за секунду до конца эфира?", Kind: "viewer"},
+	{Key: "chat", Title: "Душа чата", Hint: "Кто поднимал настроение всем, даже когда стрим зависал?", Kind: "viewer"},
+	{Key: "car", Title: "Самая красивая машина года", Hint: "Какую машину из покупок «Стаи» вы бы поставили в свой гараж?", Kind: "car"},
+	{Key: "gta", Title: "ГТАШЕР года", Hint: "Кто устроил самые запоминающиеся приключения в GTA?", Kind: "streamer"},
+	{Key: "multi", Title: "Мультигеймер года", Hint: "Кто умеет увлечь зрителей любой игрой?", Kind: "streamer"},
+	{Key: "clip", Title: "Клип года", Hint: "Пришлите клип Twitch за 2026 год или лайкните уже предложенный.", Kind: "clip"},
+	{Key: "stream-air", Title: "Воздух года", Hint: "Кто громче всех анонсировал то, чего мы так и не увидели?", Kind: "streamer"},
+	{Key: "transfer", Title: "Пересадка года", Hint: "Чья пересадка из этой четвёрки осталась в памяти на весь год?", Kind: "fixed"},
+	{Key: "vod", Title: "Лучший стрим года", Hint: "Предложите запись эфира Twitch за 2026 год или поддержите её лайком.", Kind: "vod"},
+	{Key: "drama", Title: "Хипиш года", Hint: "Опишите движ, о котором потом спорили всем чатом.", Kind: "text"},
+	{Key: "meme", Title: "Мем года", Hint: "Вспомните шутку или фразу кого-то из стримеров «Стаи».", Kind: "text"},
+	{Key: "plate", Title: "Номера года", Hint: "За какой автомобильный номер из эфиров вы бы поборолись?", Kind: "plate"},
+	{Key: "duo", Title: "Дуэт года", Hint: "Какая пара стримеров могла рассмешить вас одним появлением в кадре?", Kind: "text"},
+	{Key: "irl", Title: "IRL года", Hint: "Кто превратил обычную поездку в незабываемый эфир?", Kind: "streamer"},
+	{Key: "mechanic", Title: "Механик года", Hint: "Кому вы бы доверили машину после всех ремонтов в прямом эфире?", Kind: "streamer"},
 }
 var nomineeLogin = regexp.MustCompile("^[a-z0-9_]{1,25}$")
 
 type nominationStore interface {
+	NominationProfile(context.Context, string) (domain.Nominee, error)
+	NominationPage(context.Context, string, int) (domain.Nomination, error)
+	StreamerSuggestions(context.Context, string) ([]string, error)
 	FindChatters(context.Context, string) ([]domain.Nominee, error)
 	Chatter(context.Context, string) (domain.Nominee, error)
 	Nominate(context.Context, string, string, domain.Nominee, bool) error
@@ -106,55 +122,40 @@ func (s *Server) nominations(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		var input struct {
-			ID string `json:"id"`
+			ID    string `json:"id"`
+			Value string `json:"value"`
 		}
 		if !decodeJSON(w, r, &input) {
 			return
 		}
-
 		key := r.PathValue("category")
-		valid := false
-		for _, c := range categories2026 {
-			if c.Key == key {
-				valid = true
-			}
-		}
-		if !valid || input.ID == "" || len(input.ID) > 32 {
-			writeError(w, 400, "invalid", "Проверьте номинацию и Twitch-ник")
+		c, valid := categoryByKey(key)
+		if !valid || len(input.ID) > 180 || len(input.Value) > 1024 || (input.ID == "") == (strings.TrimSpace(input.Value) == "") {
+			writeError(w, 400, "invalid", "Проверьте вариант ответа")
 			return
 		}
 		if !s.year.ballots.allow(actor.User.ID) {
 			writeError(w, 429, "wait", "Подождите пару секунд перед следующим голосом")
 			return
 		}
-		n, err := db.Chatter(r.Context(), input.ID)
+		n, err := s.resolveNominee(r.Context(), db, c, input.ID, input.Value)
 		if err != nil {
-			s.internalError(w, err)
+			writeError(w, 400, "invalid", err.Error())
 			return
 		}
-		if n.ID == "" {
-			writeError(w, 400, "unknown", "Выберите зрителя из списка")
-			return
-		}
-		streamer := false
-		if strings.EqualFold(actor.User.Login, "ravshann") {
-			channel, err := s.twitch.UserByLogin(r.Context(), "ravshann")
+		streamer := isPool(actor.User.Login)
+		if streamer {
+			channel, err := s.twitch.UserByLogin(r.Context(), actor.User.Login)
 			if err != nil || channel.ID == "" || actor.User.TwitchID != channel.ID {
-				writeError(w, 503, "identity", "Не удалось подтвердить канал Равшана")
+				writeError(w, 503, "identity", "Не удалось подтвердить канал стримера")
 				return
-			}
-			streamer = true
-		}
-		if n.Avatar == "" {
-			if u, err := s.twitch.UserByLogin(r.Context(), n.Login); err == nil && u.ID == n.ID {
-				n.Avatar = u.AvatarURL
 			}
 		}
 		if err = db.Nominate(r.Context(), actor.User.ID, key, n, streamer); err != nil {
 			s.internalError(w, err)
 			return
 		}
-		mine = map[string]string{key: n.Login}
+		mine = map[string]string{key: n.ID}
 	} else if r.URL.Query().Get("mine") == "1" {
 		if actor, err := s.actor(r); err == nil && actor != nil {
 			mine, err = db.MyNominations(r.Context(), actor.User.ID)
@@ -169,7 +170,7 @@ func (s *Server) nominations(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, err)
 		return
 	}
-	writeJSON(w, 200, map[string]any{"data": data, "mine": mine, "open": s.cfg.NominationsOpen})
+	writeJSON(w, 200, map[string]any{"data": data, "mine": mine, "open": s.cfg.NominationsOpen, "streamers": streamerPool, "fixed": transferPool, "cars": carOptions()})
 }
 
 func (s *Server) findChatters(w http.ResponseWriter, r *http.Request) {

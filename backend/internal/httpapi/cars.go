@@ -1,0 +1,33 @@
+package httpapi
+
+// See docs/staya-2026.md for the source list and grouping.
+var recapCars = map[string]string{
+	"Мини-Гелик":               "https://www.youtube.com/watch?v=qOI8ZsdQlw4",
+	"Subaru WRX STI":           "https://www.youtube.com/watch?v=m2AJHVLIlHc",
+	"BMW X5 M Competition":     "https://www.youtube.com/watch?v=epS71VZquIc",
+	"BMW X5 (2027)":            "https://www.youtube.com/watch?v=mY4ESh7u6zI",
+	"BMW X5 M":                 "https://www.youtube.com/watch?v=Q5iUbCrzNJo",
+	"BMW M5 F10":               "https://www.youtube.com/watch?v=jp8l7daymao",
+	"Zeekr 9X":                 "https://www.youtube.com/watch?v=Ib1dhoVOA3o",
+	"BMW M3 E92":               "https://www.youtube.com/watch?v=w2OD4O1rVz8",
+	"BMW M5 F10 First Edition": "https://www.youtube.com/watch?v=NV4w6fbVBAY",
+	"BMW X5":                   "https://www.youtube.com/watch?v=ZIo4UGQmxSU",
+	"Škoda Superb":             "https://www.youtube.com/watch?v=CcE1D14vU10",
+	"BMW X6 M":                 "https://www.youtube.com/watch?v=J1c5vQcoiNQ",
+	"ВАЗ-2107":                 "https://www.youtube.com/watch?v=p8qlTsdEn0s",
+	"BMW M5 F90":               "https://www.youtube.com/watch?v=tuhuD5cA8ic",
+	"Jeep Wrangler 6.2":        "https://www.youtube.com/watch?v=Bma_xVj7v0A",
+	"Mercedes-Benz W140":       "https://www.youtube.com/watch?v=U8UtMOpjPs8",
+	"Daewoo Matiz":             "https://www.youtube.com/watch?v=c_wlEkq4GrQ",
+	"Nissan GT-R":              "https://www.youtube.com/watch?v=gN5RWiD8z90",
+	"Lada Niva Sport":          "https://www.youtube.com/watch?v=M_SeJRHUm9A",
+	"BMW M3 F80":               "https://www.youtube.com/watch?v=oSyg04jskRs",
+	"Lada Priora 2":            "https://www.youtube.com/watch?v=6W0-LXUYsaY",
+	"Lada Vesta Sport":         "https://www.youtube.com/watch?v=oJowAubSukY",
+	"BMW M5 E60":               "https://www.youtube.com/watch?v=1Ixg1de0zQU",
+	"BMW X6 M Competition":     "https://www.youtube.com/watch?v=SFwt6y_lUxw",
+	"Daewoo Damas":             "https://www.youtube.com/watch?v=V2MNdyNhf4w",
+	"BMW E36":                  "https://www.youtube.com/watch?v=kWtzgMmo9z8",
+	"Toyota Supra RZ":          "https://www.youtube.com/watch?v=86csphMifvg",
+	"Mercedes-Benz CLS 63 AMG": "https://www.youtube.com/watch?v=n9rJljmIBS8",
+}

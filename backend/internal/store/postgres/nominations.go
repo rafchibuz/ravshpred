@@ -58,15 +58,22 @@ func (s *Store) Nominate(ctx context.Context, voter, key string, n domain.Nomine
 	if _, err = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(2026,hashtext($1))`, key); err != nil {
 		return err
 	}
-	if _, err = tx.Exec(ctx, `INSERT INTO recap_2026_profiles(twitch_id,login,avatar) VALUES($1,$2,$3)
+	if _, err = tx.Exec(ctx, `INSERT INTO recap_2026_profiles(twitch_id,login,avatar,url,channel) VALUES($1,$2,$3,$4,$5)
  ON CONFLICT(twitch_id) DO UPDATE SET login=excluded.login,avatar=excluded.avatar,updated_at=now()
  WHERE recap_2026_profiles.updated_at<=now()-interval '24 hours' OR recap_2026_profiles.login<>excluded.login
- OR (recap_2026_profiles.avatar='' AND excluded.avatar<>'')`, n.ID, n.Login, n.Avatar); err != nil {
+ OR (recap_2026_profiles.avatar='' AND excluded.avatar<>'')`, n.ID, n.Login, n.Avatar, n.URL, n.Channel); err != nil {
+		return err
+	}
+	other := "recap_2026_choice"
+	if streamer {
+		other = "recap_2026_votes"
+	}
+	if _, err = tx.Exec(ctx, "DELETE FROM "+other+" WHERE category=$1 AND voter=$2", key, voter); err != nil {
 		return err
 	}
 	if streamer {
 		_, err = tx.Exec(ctx, `INSERT INTO recap_2026_choice(category,voter,candidate) VALUES($1,$2,$3)
- ON CONFLICT(category) DO UPDATE SET candidate=excluded.candidate,voter=excluded.voter`, key, voter, n.ID)
+ ON CONFLICT(category,voter) DO UPDATE SET candidate=excluded.candidate`, key, voter, n.ID)
 	} else {
 		_, err = tx.Exec(ctx, `INSERT INTO recap_2026_votes(voter,category,candidate) VALUES($1,$2,$3)
  ON CONFLICT(voter,category) DO UPDATE SET candidate=excluded.candidate WHERE recap_2026_votes.candidate<>excluded.candidate`, voter, key, n.ID)
@@ -78,8 +85,8 @@ func (s *Store) Nominate(ctx context.Context, voter, key string, n domain.Nomine
 }
 
 func (s *Store) MyNominations(ctx context.Context, voter string) (map[string]string, error) {
-	rows, err := s.pool.Query(ctx, `SELECT category,login FROM recap_2026_votes JOIN recap_2026_profiles ON twitch_id=candidate WHERE voter=$1
- UNION ALL SELECT category,login FROM recap_2026_choice JOIN recap_2026_profiles ON twitch_id=candidate WHERE voter=$1`, voter)
+	rows, err := s.pool.Query(ctx, `SELECT category,candidate FROM recap_2026_votes WHERE voter=$1
+ UNION ALL SELECT category,candidate FROM recap_2026_choice WHERE voter=$1`, voter)
 	if err != nil {
 		return nil, err
 	}
@@ -96,11 +103,38 @@ func (s *Store) MyNominations(ctx context.Context, voter string) (map[string]str
 }
 
 func (s *Store) NominationLeaders(ctx context.Context, categories []domain.Nomination) error {
-	rows, err := s.pool.Query(ctx, `SELECT t.category,t.total,p.twitch_id,p.login,p.avatar,c.votes FROM recap_2026_totals t
- CROSS JOIN LATERAL (SELECT candidate,votes FROM recap_2026_counts WHERE category=t.category AND votes>0
- ORDER BY votes DESC,candidate LIMIT 4) c JOIN recap_2026_profiles p ON p.twitch_id=c.candidate
- UNION ALL SELECT category,-1,p.twitch_id,p.login,p.avatar,0 FROM recap_2026_choice JOIN recap_2026_profiles p ON p.twitch_id=candidate
- ORDER BY 1,6 DESC,3`)
+	return s.nominationRows(ctx, categories, 0, 4)
+}
+
+func (s *Store) NominationPage(ctx context.Context, key string, offset int) (domain.Nomination, error) {
+	page := []domain.Nomination{{Key: key}}
+	err := s.nominationRows(ctx, page, offset, 20)
+	return page[0], err
+}
+
+func (s *Store) nominationRows(ctx context.Context, categories []domain.Nomination, offset, limit int) error {
+	keys := make([]string, len(categories))
+	index := map[string]*domain.Nomination{}
+	for i := range categories {
+		keys[i] = categories[i].Key
+		index[keys[i]] = &categories[i]
+		categories[i].Leaders = []domain.Nominee{}
+	}
+	rows, err := s.pool.Query(ctx, `SELECT k.category,coalesce(t.total,0),p.twitch_id,p.login,p.avatar,p.url,p.channel,c.votes,
+ (SELECT json_agg(json_build_object('login',u.twitch_login,'avatar',u.avatar_url) ORDER BY u.twitch_login)
+    FROM recap_2026_choice b JOIN users u ON u.id=b.voter
+    WHERE b.category=k.category AND b.candidate=c.candidate)
+ FROM unnest($1::text[]) k(category)
+ LEFT JOIN recap_2026_totals t ON t.category=k.category
+ CROSS JOIN LATERAL (
+   (SELECT candidate,votes FROM recap_2026_counts WHERE category=k.category AND votes>0
+     ORDER BY votes DESC,candidate LIMIT $2)
+   UNION ALL
+   (SELECT DISTINCT candidate,0 FROM recap_2026_choice b WHERE category=k.category AND NOT EXISTS
+    (SELECT 1 FROM recap_2026_counts x WHERE x.category=b.category AND x.candidate=b.candidate AND votes>0))
+   ORDER BY votes DESC,candidate LIMIT $3 OFFSET $4
+ ) c JOIN recap_2026_profiles p ON p.twitch_id=c.candidate
+ ORDER BY k.category,c.votes DESC,c.candidate`, keys, offset+limit+1, limit+1, offset)
 	if err != nil {
 		return err
 	}
@@ -109,19 +143,35 @@ func (s *Store) NominationLeaders(ctx context.Context, categories []domain.Nomin
 		var key string
 		var total int
 		var n domain.Nominee
-		if err := rows.Scan(&key, &total, &n.ID, &n.Login, &n.Avatar, &n.Votes); err != nil {
+		if err := rows.Scan(&key, &total, &n.ID, &n.Login, &n.Avatar, &n.URL, &n.Channel, &n.Votes, &n.Streamers); err != nil {
 			return err
 		}
-		for i := range categories {
-			if categories[i].Key == key {
-				if total < 0 {
-					categories[i].Choice = &n
-					break
-				}
-				categories[i].Total = total
-				categories[i].Leaders = append(categories[i].Leaders, n)
-			}
+		c := index[key]
+		c.Total = total
+		if len(c.Leaders) < limit {
+			c.Leaders = append(c.Leaders, n)
+		} else {
+			c.More = true
 		}
 	}
 	return rows.Err()
+}
+
+func (s *Store) NominationProfile(ctx context.Context, id string) (domain.Nominee, error) {
+	var n domain.Nominee
+	err := s.pool.QueryRow(ctx, `SELECT twitch_id,login,avatar,url,channel FROM recap_2026_profiles WHERE twitch_id=$1`, id).Scan(&n.ID, &n.Login, &n.Avatar, &n.URL, &n.Channel)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Nominee{}, nil
+	}
+	return n, err
+}
+
+func (s *Store) StreamerSuggestions(ctx context.Context, prefix string) ([]string, error) {
+	rows, err := s.pool.Query(ctx, `SELECT login FROM recap_2026_profiles WHERE twitch_id LIKE 'streamer:%'
+ AND starts_with(login,$1) ORDER BY login LIMIT 24`, prefix)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
