@@ -3,6 +3,7 @@ import { loadNominations, nominate, searchChatters, nominationPage, searchStream
 import { Heart, Play } from 'lucide-react';
 import { normalizePlate, validPlate } from './plate.js';
 import { startPreview, previewVote } from './previewBallot.js';
+import NomineeManager from './NomineeManager.jsx';
 import CarProposals from './CarProposals.jsx';
 import './nominations.css';
 
@@ -14,6 +15,7 @@ export default function Nominations({ actor, onLogin }) {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState(null);
   const revision = useRef(0);
+  const [managing, setManaging] = useState(null);
   const [manageCars, setManageCars] = useState(false);
   const [reload, setReload] = useState(0);
 
@@ -91,16 +93,20 @@ export default function Nominations({ actor, onLogin }) {
       <section className="ballot-layout"><div className="ballot-grid">{results.data.filter(c => (c.kind === 'viewer' || c.key.startsWith('viewer-')) === (group === 'viewer')).map(c =>
         <article className={'panel ballot' + (c.kind === 'clip' ? ' ballot-clip' : '')} key={(preview ? 'test:' : 'live:') + c.key}>
           <div className="ballot-title"><h2>{c.title}</h2><p>{c.hint}</p>
+            {actor?.role === 'owner' && !preview &&
+              <button className="merge-cars" onClick={() => setManaging(c)}>Номинанты</button>}
             {c.kind === 'car' && actor?.role === 'owner' && !preview &&
               <button className="merge-cars" onClick={() => setManageCars(true)}>Объединить дубли</button>}</div>
           <div className="ballot-caption"><span>Голосов зрителей · {c.total.toLocaleString('ru-RU')}</span><span>Стримеры</span></div>
-          <Ranking key={c.merges || 0} category={c} mine={(preview ? preview.mine : mine)[c.key]} show={setMedia} disabled={!results.open || !!busy}
+          <Ranking key={reload + ':' + (c.merges || 0)} category={c} mine={(preview ? preview.mine : mine)[c.key]} show={setMedia} disabled={!results.open || !!busy}
             onVote={id => vote(c.key, { id })} />
           {results.open && (actor ? <BallotForm preview={!!preview} category={c} results={results} busy={!!busy} saving={busy === c.key}
             vote={value => vote(c.key, value)} /> : <button className="primary-btn" onClick={onLogin}>Войти через Twitch</button>)}
           {error?.key === c.key && <small role="alert" className="red-text">{error.message}</small>}
         </article>)}</div></section>
     </>}
+    {managing && actor?.role === 'owner' && <NomineeManager category={managing} close={() => setManaging(null)}
+      refresh={() => { revision.current++; setReload(n => n + 1); }} />}
     {manageCars && actor?.role === 'owner' && <CarProposals close={() => setManageCars(false)}
       refresh={() => { revision.current++; setReload(n => n + 1); }} />}
     {media && <NomineeDetails item={media} close={() => setMedia(null)} />}
@@ -226,7 +232,7 @@ function BallotForm({ preview, category: { kind, title, key, leaders }, results,
   const cars = preview ? leaders.map(n => n.login) : extra;
   const suggestions = kind === 'car' ? cars.filter(name => name.toLowerCase().includes(login)) : [...new Set([...(results.streamers || []), ...extra])].filter(s => s.startsWith(login));
   const placeholder = { car: 'Модель и владелец', clip: 'Ссылка на клип Twitch', vod: 'Ссылка на запись Twitch', plate: 'Х123ХХ77 или Х123ХХ777',
-    text: { duo: 'Два ника', meme: 'Мем, фраза или ник', 'viewer-meme': 'Опишите событие, ставшее мемом' }[key] || 'Что случилось?',
+    text: { 'viewer-word': 'Слово с цензурой', duo: 'Два ника', meme: 'Мем, фраза или ник', 'viewer-meme': 'Опишите событие, ставшее мемом' }[key] || 'Что случилось?',
     streamer: 'Ник стримера' }[kind];
   const valid = kind === 'streamer' ? validLogin : kind === 'plate' ? validPlate(value) : !!value.trim();
   return <form onSubmit={async e => {

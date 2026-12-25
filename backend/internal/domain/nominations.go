@@ -43,3 +43,11 @@ type Nomination struct {
 	More    bool      `json:"more"`
 	Leaders []Nominee `json:"leaders"`
 }
+
+type ManagedNominee struct {
+	ID       string `json:"id"`
+	Original string `json:"original"`
+	Label    string `json:"label"`
+	Hidden   bool   `json:"hidden"`
+	Votes    int    `json:"votes"`
+}

@@ -90,3 +90,8 @@
   .ballot-clip .nominee-watch svg { width:32px; height:32px; }
   .ballot-clip .nominee-name { font-size:18px; line-height:1.3; -webkit-line-clamp:3; }
 }
+
+.ballot-title .merge-cars + .merge-cars { margin-left:12px; }
+.nominee-manager input { margin-top:8px; }
+.nominee-manager .car-proposal-list span { min-width:0; overflow-wrap:anywhere; }
+.nominee-manager .car-proposal-list strong { flex:none; }

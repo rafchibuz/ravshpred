@@ -81,7 +81,7 @@ func (s *Store) CarSuggestions(ctx context.Context, query string) ([]string, err
 	rows, err := s.pool.Query(ctx, `SELECT p.login FROM recap_2026_cars c
  JOIN recap_2026_profiles p ON p.twitch_id=c.candidate
  LEFT JOIN recap_2026_counts t ON t.candidate=c.candidate AND t.category='car'
- WHERE c.merged_into IS NULL AND strpos(lower(p.login),lower($1))>0
+ WHERE c.merged_into IS NULL AND NOT EXISTS (SELECT FROM recap_2026_moderation WHERE category='car' AND candidate=c.candidate AND hidden) AND strpos(lower(p.login),lower($1))>0
  ORDER BY coalesce(t.votes,0) DESC,p.login LIMIT 8`, query)
 	if err != nil {
 		return nil, err

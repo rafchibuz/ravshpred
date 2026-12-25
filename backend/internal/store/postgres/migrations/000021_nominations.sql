@@ -85,3 +85,11 @@ INSERT INTO recap_2026_cars(candidate)
 SELECT twitch_id FROM recap_2026_profiles WHERE twitch_id LIKE 'car:%'
 ON CONFLICT DO NOTHING;
 CREATE INDEX IF NOT EXISTS recap_car_labels ON recap_2026_profiles(lower(login)) WHERE twitch_id LIKE 'car:%';
+
+CREATE TABLE IF NOT EXISTS recap_2026_moderation (
+    category text NOT NULL,
+    candidate text NOT NULL REFERENCES recap_2026_profiles(twitch_id),
+    label text NOT NULL DEFAULT '',
+    hidden boolean NOT NULL DEFAULT false,
+    PRIMARY KEY(category, candidate)
+);

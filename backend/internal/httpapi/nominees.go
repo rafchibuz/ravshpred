@@ -204,7 +204,7 @@ func (s *Server) moreNominees(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, err)
 		return
 	}
-	w.Header().Set("Cache-Control", "public, max-age=10")
+	w.Header().Set("Cache-Control", "private, no-store")
 	writeJSON(w, 200, page)
 }
 

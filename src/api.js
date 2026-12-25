@@ -653,3 +653,11 @@ export async function currentUser() {
 export function logout() {
   return request('/logout', { method: 'POST' });
 }
+
+export function managedNominees(key, q, offset, signal) {
+  return request('/owner/year/nominees/' + encodeURIComponent(key) + '?' + new URLSearchParams({ q, offset }), { signal, cache: 'no-store' });
+}
+
+export function moderateNominee(key, change) {
+  return request('/owner/year/nominees/' + encodeURIComponent(key), { method: 'POST', body: change });
+}

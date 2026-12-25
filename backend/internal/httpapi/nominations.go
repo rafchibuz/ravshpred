@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"regexp"
 	"strings"
@@ -9,12 +10,14 @@ import (
 	"time"
 
 	"github.com/ravshann/predlozhka/backend/internal/domain"
+	"github.com/ravshann/predlozhka/backend/internal/store"
 )
 
 var categories2026 = []domain.Nomination{
 	{Key: "viewer", Title: "Зритель года", Hint: "Кого без подсказки узнают и чат, и Равшан?", Kind: "viewer"},
 	{Key: "viewer-event", Title: "ХИПИШ года", Hint: "Какое событие в чате наделало больше всего шума? Опишите его или проголосуйте за уже предложенное.", Kind: "text"},
 	{Key: "viewer-meme", Title: "Мем года", Hint: "Какое событие стало мемом чата? Опишите, что произошло, или проголосуйте за уже предложенный момент.", Kind: "text"},
+	{Key: "viewer-word", Title: "ЗАПРЕТКА ГОДА", Hint: "Какое запрещённое на Twitch слово запомнилось в 2026 году? Напишите его с цензурой или поддержите предложенный вариант.", Kind: "text"},
 	{Key: "donor", Title: "Донатер года", Hint: "Чьи донаты запомнились чату больше всего?", Kind: "viewer"},
 	{Key: "air", Title: "Воздух года", Hint: "Кто больше всего воздуханил в чате?", Kind: "viewer"},
 	{Key: "stories", Title: "Пиздабол года", Hint: "У кого каждая история правдивее предыдущей, пока не открыли логи?", Kind: "viewer"},
@@ -170,6 +173,10 @@ func (s *Server) nominations(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if err = db.Nominate(r.Context(), actor.User.ID, key, n, streamer); err != nil {
+			if errors.Is(err, store.ErrConflict) {
+				writeError(w, 409, "hidden", "Этот вариант снят с голосования")
+				return
+			}
 			s.internalError(w, err)
 			return
 		}

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"github.com/jackc/pgx/v5"
 	"github.com/ravshann/predlozhka/backend/internal/domain"
+	"github.com/ravshann/predlozhka/backend/internal/store"
 )
 
 //go:embed migrations/000021_nominations.sql
@@ -83,6 +84,13 @@ func (s *Store) Nominate(ctx context.Context, voter, key string, n domain.Nomine
  OR (recap_2026_profiles.avatar='' AND excluded.avatar<>'')`, n.ID, n.Login, n.Avatar, n.URL, n.Channel); err != nil {
 		return err
 	}
+	var hidden bool
+	if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM recap_2026_moderation WHERE category=$1 AND candidate=$2 AND hidden)`, key, n.ID).Scan(&hidden); err != nil {
+		return err
+	}
+	if hidden {
+		return store.ErrConflict
+	}
 	other := "recap_2026_choice"
 	if streamer {
 		other = "recap_2026_votes"
@@ -140,13 +148,15 @@ func (s *Store) nominationRows(ctx context.Context, categories []domain.Nominati
 		categories[i].Leaders = []domain.Nominee{}
 	}
 	rows, err := s.pool.Query(ctx, `WITH excluded AS (
- SELECT twitch_id,lower(login) AS login FROM recap_2026_profiles
+ SELECT k.category,twitch_id FROM recap_2026_profiles CROSS JOIN unnest($1::text[]) k(category)
  WHERE twitch_id NOT LIKE '%:%' AND lower(login)=ANY($5::text[])
+ AND (k.category='fail' OR lower(login)=ANY($6::text[]))
+ UNION SELECT category,candidate FROM recap_2026_moderation WHERE hidden
  )
  SELECT k.category,coalesce(t.total,0)-coalesce((
    SELECT sum(x.votes) FROM recap_2026_counts x JOIN excluded e ON e.twitch_id=x.candidate
-   WHERE x.category=k.category AND (k.category='fail' OR e.login=ANY($6::text[]))
- ),0),p.twitch_id,p.login,p.avatar,p.url,p.channel,c.votes,
+   WHERE x.category=k.category AND e.category=k.category
+ ),0),p.twitch_id,coalesce(nullif(m.label,''),p.login),p.avatar,p.url,p.channel,c.votes,
  CASE WHEN k.category='car' THEN (SELECT count(*) FROM recap_2026_cars WHERE merged_into IS NOT NULL) ELSE 0 END,
  (SELECT json_agg(json_build_object('login',u.twitch_login,'avatar',u.avatar_url) ORDER BY u.twitch_login)
     FROM recap_2026_choice b JOIN users u ON u.id=b.voter
@@ -155,14 +165,15 @@ func (s *Store) nominationRows(ctx context.Context, categories []domain.Nominati
  LEFT JOIN recap_2026_totals t ON t.category=k.category
  CROSS JOIN LATERAL (
    (SELECT candidate,votes FROM recap_2026_counts WHERE category=k.category AND votes>0
-     AND candidate NOT IN (SELECT twitch_id FROM excluded WHERE k.category='fail' OR login=ANY($6::text[]))
+     AND candidate NOT IN (SELECT twitch_id FROM excluded WHERE excluded.category=k.category)
      ORDER BY votes DESC,candidate LIMIT $2)
    UNION ALL
    (SELECT DISTINCT candidate,0 FROM recap_2026_choice b WHERE category=k.category
-    AND candidate NOT IN (SELECT twitch_id FROM excluded WHERE k.category='fail' OR login=ANY($6::text[])) AND NOT EXISTS
+    AND candidate NOT IN (SELECT twitch_id FROM excluded WHERE excluded.category=k.category) AND NOT EXISTS
     (SELECT 1 FROM recap_2026_counts x WHERE x.category=b.category AND x.candidate=b.candidate AND votes>0))
    ORDER BY votes DESC,candidate LIMIT $3 OFFSET $4
  ) c JOIN recap_2026_profiles p ON p.twitch_id=c.candidate
+ LEFT JOIN recap_2026_moderation m ON m.category=k.category AND m.candidate=c.candidate
  ORDER BY k.category,c.votes DESC,c.candidate`, keys, offset+limit+1, limit+1, offset, domain.ExcludedViewers("fail"), domain.ExcludedViewers(""))
 	if err != nil {
 		return err

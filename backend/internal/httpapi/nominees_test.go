@@ -47,6 +47,9 @@ func TestRecapInputs(t *testing.T) {
 	if resolve("drama", "", "один   день") != resolve("drama", "", "Один день") || resolve("drama", "", "Один день") == "" || resolve("drama", "", strings.Repeat("x", 121)) != "" {
 		t.Fatal("text normalization")
 	}
+	if resolve("viewer-word", "", "з***") == "" || resolve("viewer-word", "123", "") != "" {
+		t.Fatal("viewer word must be a text ballot")
+	}
 	event := resolve("viewer-event", "", "Бунт в чате")
 	if event == "" || event == resolve("drama", "", "Бунт в чате") || resolve("viewer-event", "123", "") != "" || resolve("drama", event, "") != "" {
 		t.Fatal("viewer events must be separate from chatters and streamer events")
