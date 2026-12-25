@@ -62,13 +62,18 @@ prepare_bundle() {
   site -f deploy/compose.prebuilt.yaml config --quiet
   echo "Package verified for linux/$arch"
 }
-backup_for_prebuilt() {
-  local free limit partial="$snapshot/site.dump.partial"
+check_space() {
+  local free
   free=$(df -Pk "$snapshot" | awk 'END { print $4 }')
-  [[ $free =~ ^[0-9]+$ && $free -gt 2097152 ]] || fail "Insufficient space to back up the database while retaining 2 GiB"
+  [[ $free =~ ^[0-9]+$ && $free -gt 1572864 ]] || fail "Low disk space (1.5 GiB reserve). Site containers unchanged."
+  printf '%s\n' "$free"
+}
+backup_database() {
+  local free limit partial="$snapshot/site.dump.partial"
+  free=$(check_space)
   # Bound this write even when the compressed size is unknown. A truncated
   # dump must never be treated as a successful backup.
-  limit=$(( (free - 2097152) * 1024 ))
+  limit=$(( (free - 1572864) * 1024 ))
   if ! site exec -T postgres pg_dump -U ravshann -d ravshann -Fc -Z 6 --no-owner --no-privileges |
       head -c "$limit" > "$partial" || [[ $(wc -c < "$partial") -ge $limit ]]; then
     rm -f -- "$partial"
@@ -122,18 +127,17 @@ case "${1:-}" in
     save_env
     if [[ $1 == prebuilt ]]; then
       prepare_bundle "$2" "$3"
-      backup_for_prebuilt
-    else
-      site exec -T postgres pg_dump -U ravshann -d ravshann -Fc --no-owner --no-privileges > "$snapshot/site.dump"
     fi
+    # Build serially while the previous containers are still serving traffic.
+    # Take the bounded database snapshot only after both builds succeed.
+    for service in api frontend; do
+      check_space >/dev/null
+      site "${build_config[@]}" build "$service"
+    done
+    backup_database
     site exec -T postgres pg_restore --list < "$snapshot/site.dump" >/dev/null
     (cd "$snapshot" && sha256sum site.dump > site.dump.sha256 && sha256sum -c site.dump.sha256)
-    site "${build_config[@]}" build api
-    site "${build_config[@]}" build frontend
-    if [[ $1 == prebuilt ]]; then
-      available=$(df -Pk "$snapshot" | awk 'END { print $4 }')
-      [[ $available =~ ^[0-9]+$ && $available -ge 1572864 ]] || fail "Less than 1.5 GiB remains. Site containers unchanged."
-    fi
+    check_space >/dev/null
     site up -d --no-deps --no-build api frontend
     ready false
     ;;
