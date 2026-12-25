@@ -10,6 +10,7 @@ RUN apt-get update \
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY worker.py .
+RUN mkdir /socket && chown 10001:10001 /socket
+COPY worker.py remote.py .
 
-ENTRYPOINT ["python", "/app/worker.py"]
+ENTRYPOINT ["python", "/app/remote.py"]

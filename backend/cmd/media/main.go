@@ -90,6 +90,8 @@ func (h host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	switch {
+	case strings.HasPrefix(r.URL.Path, "/media/ravshtok/v2/"):
+		serveClip(w, r)
 	case r.Method == "GET" && r.URL.Path == "/check":
 		h.check(w, r)
 	case r.Method == "GET" && r.URL.Path == "/health":

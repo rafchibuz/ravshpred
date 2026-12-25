@@ -2,6 +2,7 @@ import json
 import logging
 import math
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -15,7 +16,7 @@ import psycopg
 from psycopg.rows import dict_row
 
 
-DATABASE_URL = os.environ["DATABASE_URL"]
+DATABASE_URL = os.getenv("DATABASE_URL")
 MEDIA_ROOT = Path(os.getenv("RAVSHTOK_MEDIA_ROOT", "/media"))
 OUTPUT_DIR = MEDIA_ROOT / "ravshtok"
 POLL_SECONDS = max(2, int(os.getenv("RAVSHTOK_POLL_SECONDS", "5")))
@@ -54,20 +55,20 @@ def allowed_source(source_url: str) -> bool:
     except ValueError:
         return False
     host = (parsed.hostname or "").lower()
-    if parsed.scheme not in {"http", "https"}:
+    if parsed.scheme not in {"http", "https"} or host != parsed.netloc.lower() or "\\" in source_url or parsed.params:
         return False
     if host in {"tiktok.com", "www.tiktok.com", "m.tiktok.com"}:
-        return parsed.path.lower().startswith("/@") and "/video/" in parsed.path.lower()
+        return bool(re.fullmatch(r"/@[\w.\-]+/video/[0-9]+/?", parsed.path))
     if host in {"vm.tiktok.com", "vt.tiktok.com"}:
-        return parsed.path not in {"", "/"}
+        return bool(re.fullmatch(r"/[\w-]+/?", parsed.path))
     if host in {"instagram.com", "www.instagram.com"}:
-        path = parsed.path.lower()
-        return path.startswith("/reel/") or path.startswith("/reels/")
+        return bool(re.fullmatch(r"/reels?/[\w-]+/?", parsed.path, re.I))
     return False
 
 
 def run(command: list[str], timeout: int = DOWNLOAD_TIMEOUT) -> subprocess.CompletedProcess:
-    return subprocess.run(command, check=True, capture_output=True, text=True, timeout=timeout)
+    env = {k: v for k, v in os.environ.items() if k in {"PATH", "HOME", "LANG", "TMPDIR", "SYSTEMROOT", "TEMP", "TMP"}}
+    return subprocess.run(command, check=True, capture_output=True, text=True, timeout=timeout, env=env)
 
 
 def claim_job(connection):
@@ -78,7 +79,7 @@ def claim_job(connection):
                 SELECT rm.submission_id
                 FROM ravshtok_media rm
                 JOIN submissions s ON s.id=rm.submission_id
-                WHERE s.status='approved' AND s.deleted_at IS NULL
+                WHERE s.status='approved' AND s.deleted_at IS NULL AND rm.platform IN ('instagram','tiktok')
                   AND rm.attempts < %s
                   AND (
                     (rm.status IN ('pending','failed') AND rm.next_attempt_at <= now())
@@ -93,7 +94,7 @@ def claim_job(connection):
                 last_error='',updated_at=now()
             FROM candidate c,submissions s
             WHERE rm.submission_id=c.submission_id AND s.id=rm.submission_id
-            RETURNING rm.submission_id::text,s.source_url,rm.platform,rm.attempts
+            RETURNING rm.submission_id::text,s.source_url,rm.platform,rm.attempts,rm.lease_until::text AS lease
             """,
             (MAX_ATTEMPTS,),
         )
@@ -102,7 +103,7 @@ def claim_job(connection):
 
 def probe_video(path: Path) -> dict:
     result = run([
-        "ffprobe", "-v", "error",
+        "ffprobe", "-v", "error", "-protocol_whitelist", "file,pipe",
         "-show_entries", "stream=codec_type,codec_name,width,height,pix_fmt:format=duration",
         "-of", "json", str(path),
     ], timeout=30)
@@ -140,12 +141,14 @@ def prepare_media(job: dict) -> tuple[Path, Path, dict]:
     if not allowed_source(source_url):
         raise ValueError("source URL is not an allowed TikTok or Instagram Reel URL")
 
+    if source_url.lower().startswith("http://"):
+        source_url = "https://" + source_url[7:]
     work_dir = Path(tempfile.mkdtemp(prefix="ravshtok-"))
     try:
         output_template = str(work_dir / "source.%(ext)s")
         try:
             download_command = [
-                "yt-dlp", "--no-playlist", "--no-progress",
+                "yt-dlp", "--ignore-config", "--no-playlist", "--no-progress",
                 "--restrict-filenames", "--max-filesize", f"{MAX_SIZE_MB}M",
                 # Instagram often omits the duration until the file has been downloaded.
                 # The optional comparison keeps such Reels; ffprobe validates the real
@@ -189,7 +192,7 @@ def prepare_media(job: dict) -> tuple[Path, Path, dict]:
             if can_remux(source_meta):
                 logger.info("compatible source, remuxing id=%s", job["submission_id"])
                 run([
-                    "ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(source),
+                    "ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-protocol_whitelist", "file,pipe", "-i", str(source), "-map_metadata", "-1", "-map_chapters", "-1",
                     "-map", "0:v:0", "-map", "0:a:0?", "-c", "copy",
                     "-movflags", "+faststart", str(normalized),
                 ], timeout=TRANSCODE_TIMEOUT)
@@ -200,7 +203,7 @@ def prepare_media(job: dict) -> tuple[Path, Path, dict]:
                     source_meta["height"], FFMPEG_PRESET,
                 )
                 run([
-                    "ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(source),
+                    "ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-protocol_whitelist", "file,pipe", "-i", str(source), "-map_metadata", "-1", "-map_chapters", "-1",
                     "-map", "0:v:0", "-map", "0:a:0?",
                     "-vf", "scale='min(1080,iw)':'min(1920,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2",
                     "-c:v", "libx264", "-preset", FFMPEG_PRESET, "-crf", "22", "-pix_fmt", "yuv420p",
@@ -274,7 +277,7 @@ def finish_job(connection, job: dict, normalized: Path, poster: Path, metadata: 
 
 def fail_job(connection, job: dict, error: Exception):
     delay_seconds = min(3600, 30 * (2 ** max(0, int(job["attempts"]) - 1)))
-    message = str(error).strip()[:1000] or error.__class__.__name__
+    message = str(duration_error()) if isinstance(error, ValueError) and str(error) == str(duration_error()) else "Не удалось обработать видео"
     with connection.transaction(), connection.cursor() as cursor:
         cursor.execute(
             """
@@ -304,8 +307,8 @@ def cleanup_expired(connection):
             """
             SELECT rm.submission_id::text,rm.media_path,rm.poster_path
             FROM ravshtok_media rm JOIN submissions s ON s.id=rm.submission_id
-            WHERE (s.deleted_at IS NOT NULL AND (rm.status <> 'expired' OR rm.media_path <> '' OR rm.poster_path <> ''))
-               OR (rm.status='ready' AND rm.expires_at IS NOT NULL AND rm.expires_at <= now())
+            WHERE NOT starts_with(rm.media_path,'ravshtok/v2/') AND ((s.deleted_at IS NOT NULL AND (rm.status <> 'expired' OR rm.media_path <> '' OR rm.poster_path <> ''))
+               OR (rm.status='ready' AND rm.expires_at IS NOT NULL AND rm.expires_at <= now()))
             ORDER BY s.deleted_at NULLS LAST,rm.expires_at
             FOR UPDATE OF rm SKIP LOCKED
             LIMIT 50
