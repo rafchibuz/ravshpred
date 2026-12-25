@@ -13,6 +13,8 @@ import (
 
 var categories2026 = []domain.Nomination{
 	{Key: "viewer", Title: "Зритель года", Hint: "Кого без подсказки узнают и чат, и Равшан?", Kind: "viewer"},
+	{Key: "viewer-event", Title: "ХИПИШ года", Hint: "Какое событие в чате наделало больше всего шума? Опишите его или проголосуйте за уже предложенное.", Kind: "text"},
+	{Key: "donor", Title: "Донатер года", Hint: "Чьи донаты запомнились чату больше всего?", Kind: "viewer"},
 	{Key: "air", Title: "Воздух года", Hint: "Кто больше всего воздуханил в чате?", Kind: "viewer"},
 	{Key: "stories", Title: "Пиздабол года", Hint: "У кого каждая история правдивее предыдущей, пока не открыли логи?", Kind: "viewer"},
 	{Key: "fail", Title: "Даун года", Hint: "Просто самый даун из чата.", Kind: "viewer"},
@@ -31,15 +33,14 @@ var categories2026 = []domain.Nomination{
 	{Key: "tiktoker", Title: "ТИКТОКЕР года", Hint: "Кто из чата делал лучшие тиктоки со стримов Равшана?", Kind: "viewer"},
 	{Key: "football", Title: "Футбольный аналитик года", Hint: "Кто из чата лучше всех разбирал матчи и предсказывал счёт?", Kind: "viewer"},
 	{Key: "chat", Title: "Душа чата", Hint: "Кто поднимал настроение всем, даже когда стрим зависал?", Kind: "viewer"},
+	{Key: "clip", Title: "Клип года", Hint: "Пришлите клип Twitch за 2026 год или лайкните уже предложенный.", Kind: "clip"},
 	{Key: "car", Title: "Самая красивая машина года", Hint: "Укажите модель и владельца или поддержите предложенную машину лайком.", Kind: "car"},
 	{Key: "gta", Title: "ГТАШЕР года", Hint: "Кто устроил самые запоминающиеся приключения в GTA?", Kind: "streamer"},
 	{Key: "multi", Title: "Мультигеймер года", Hint: "Кто умеет увлечь зрителей любой игрой?", Kind: "streamer"},
-	{Key: "clip", Title: "Клип года", Hint: "Пришлите клип Twitch за 2026 год или лайкните уже предложенный.", Kind: "clip"},
 	{Key: "stream-air", Title: "Воздух года", Hint: "Кто громче всех анонсировал то, чего мы так и не увидели?", Kind: "streamer"},
 	{Key: "transfer", Title: "Пересадка года", Hint: "Чья пересадка из этой четвёрки осталась в памяти на весь год?", Kind: "fixed"},
-	{Key: "vod", Title: "Лучший стрим года", Hint: "Предложите запись эфира Twitch за 2026 год или поддержите её лайком.", Kind: "vod"},
 	{Key: "drama", Title: "Хипиш года", Hint: "Опишите движ, о котором потом спорили всем чатом.", Kind: "text"},
-	{Key: "meme", Title: "Мем года", Hint: "Вспомните шутку или фразу кого-то из стримеров «Стаи».", Kind: "text"},
+	{Key: "meme", Title: "Мем года", Hint: "Вспомните мем, фразу или человека из «Стаи», из-за которого рождаются мемы.", Kind: "text"},
 	{Key: "plate", Title: "Номера года", Hint: "За какой автомобильный номер из эфиров вы бы поборолись?", Kind: "plate"},
 	{Key: "duo", Title: "Дуэт года", Hint: "Какая пара стримеров могла рассмешить вас одним появлением в кадре?", Kind: "text"},
 	{Key: "irl", Title: "IRL года", Hint: "Кто превратил обычную поездку в незабываемый эфир?", Kind: "streamer"},
@@ -51,7 +52,7 @@ type nominationStore interface {
 	NominationProfile(context.Context, string) (domain.Nominee, error)
 	NominationPage(context.Context, string, int) (domain.Nomination, error)
 	StreamerSuggestions(context.Context, string) ([]string, error)
-	FindChatters(context.Context, string) ([]domain.Nominee, error)
+	FindChatters(context.Context, string, string) ([]domain.Nominee, error)
 	Chatter(context.Context, string) (domain.Nominee, error)
 	Nominate(context.Context, string, string, domain.Nominee, bool) error
 	MyNominations(context.Context, string) (map[string]string, error)
@@ -213,7 +214,7 @@ func (s *Server) findChatters(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 400, "invalid", "Введите Twitch-ник")
 		return
 	}
-	items, err := db.FindChatters(r.Context(), prefix)
+	items, err := db.FindChatters(r.Context(), prefix, r.URL.Query().Get("category"))
 	if err != nil {
 		s.internalError(w, err)
 		return

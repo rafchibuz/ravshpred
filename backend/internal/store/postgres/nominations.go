@@ -31,11 +31,12 @@ const nomineeFields = `WITH candidates AS (
  LEFT JOIN recap_2026_profiles n ON n.twitch_id=e.user_id
  WHERE true `
 
-func (s *Store) FindChatters(ctx context.Context, prefix string) ([]domain.Nominee, error) {
+func (s *Store) FindChatters(ctx context.Context, prefix, category string) ([]domain.Nominee, error) {
 	start, end := domain.RecapWindow()
 	rows, err := s.pool.Query(ctx, nomineeFields+`
+ AND lower(e.payload->>'login') <> ALL($4::text[])
  AND lower(e.payload->>'login') COLLATE "C" >= $1 AND lower(e.payload->>'login') COLLATE "C" < $1||'{'
- ORDER BY lower(e.payload->>'login') COLLATE "C",e.user_id LIMIT 8`, prefix, start, end)
+ ORDER BY lower(e.payload->>'login') COLLATE "C",e.user_id LIMIT 8`, prefix, start, end, domain.ExcludedViewers(category))
 	if err != nil {
 		return nil, err
 	}
@@ -138,7 +139,14 @@ func (s *Store) nominationRows(ctx context.Context, categories []domain.Nominati
 		index[keys[i]] = &categories[i]
 		categories[i].Leaders = []domain.Nominee{}
 	}
-	rows, err := s.pool.Query(ctx, `SELECT k.category,coalesce(t.total,0),p.twitch_id,p.login,p.avatar,p.url,p.channel,c.votes,
+	rows, err := s.pool.Query(ctx, `WITH excluded AS (
+ SELECT twitch_id,lower(login) AS login FROM recap_2026_profiles
+ WHERE twitch_id NOT LIKE '%:%' AND lower(login)=ANY($5::text[])
+ )
+ SELECT k.category,coalesce(t.total,0)-coalesce((
+   SELECT sum(x.votes) FROM recap_2026_counts x JOIN excluded e ON e.twitch_id=x.candidate
+   WHERE x.category=k.category AND (k.category='fail' OR e.login=ANY($6::text[]))
+ ),0),p.twitch_id,p.login,p.avatar,p.url,p.channel,c.votes,
  CASE WHEN k.category='car' THEN (SELECT count(*) FROM recap_2026_cars WHERE merged_into IS NOT NULL) ELSE 0 END,
  (SELECT json_agg(json_build_object('login',u.twitch_login,'avatar',u.avatar_url) ORDER BY u.twitch_login)
     FROM recap_2026_choice b JOIN users u ON u.id=b.voter
@@ -147,13 +155,15 @@ func (s *Store) nominationRows(ctx context.Context, categories []domain.Nominati
  LEFT JOIN recap_2026_totals t ON t.category=k.category
  CROSS JOIN LATERAL (
    (SELECT candidate,votes FROM recap_2026_counts WHERE category=k.category AND votes>0
+     AND candidate NOT IN (SELECT twitch_id FROM excluded WHERE k.category='fail' OR login=ANY($6::text[]))
      ORDER BY votes DESC,candidate LIMIT $2)
    UNION ALL
-   (SELECT DISTINCT candidate,0 FROM recap_2026_choice b WHERE category=k.category AND NOT EXISTS
+   (SELECT DISTINCT candidate,0 FROM recap_2026_choice b WHERE category=k.category
+    AND candidate NOT IN (SELECT twitch_id FROM excluded WHERE k.category='fail' OR login=ANY($6::text[])) AND NOT EXISTS
     (SELECT 1 FROM recap_2026_counts x WHERE x.category=b.category AND x.candidate=b.candidate AND votes>0))
    ORDER BY votes DESC,candidate LIMIT $3 OFFSET $4
  ) c JOIN recap_2026_profiles p ON p.twitch_id=c.candidate
- ORDER BY k.category,c.votes DESC,c.candidate`, keys, offset+limit+1, limit+1, offset)
+ ORDER BY k.category,c.votes DESC,c.candidate`, keys, offset+limit+1, limit+1, offset, domain.ExcludedViewers("fail"), domain.ExcludedViewers(""))
 	if err != nil {
 		return err
 	}

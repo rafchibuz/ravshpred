@@ -53,7 +53,7 @@ export default function Nominations({ actor, onLogin }) {
     setError(null);
     try {
       if (preview) {
-        const candidate = answer.id && preview.data.find(c => c.key === key).leaders.find(n => n.id === answer.id);
+        const candidate = key !== 'clip' && answer.id && preview.data.find(c => c.key === key).leaders.find(n => n.id === answer.id);
         const resolved = candidate || await previewNominee(key, answer);
         setPreview(previewVote(preview, key, resolved));
         return true;
@@ -88,8 +88,8 @@ export default function Nominations({ actor, onLogin }) {
         {preview && <span role="status">Тестовый режим · Примеры и ваши голоса видны только вам. При выходе они исчезнут.</span>}
       </div>}
       <p className="ballot-note">Лайк засчитывается как голос. Проценты считаются по зрителям, аватарки справа показывают выбор стримеров.</p>
-      <section className="ballot-grid">{results.data.filter(c => (c.kind === 'viewer') === (group === 'viewer')).map(c =>
-        <article className="panel ballot" key={(preview ? 'test:' : 'live:') + c.key}>
+      <section className="ballot-layout"><div className="ballot-grid">{results.data.filter(c => (c.kind === 'viewer' || c.key === 'viewer-event') === (group === 'viewer')).map(c =>
+        <article className={'panel ballot' + (c.kind === 'clip' ? ' ballot-clip' : '')} key={(preview ? 'test:' : 'live:') + c.key}>
           <div className="ballot-title"><h2>{c.title}</h2><p>{c.hint}</p>
             {c.kind === 'car' && actor?.role === 'owner' && !preview &&
               <button className="merge-cars" onClick={() => setManageCars(true)}>Объединить дубли</button>}</div>
@@ -99,7 +99,7 @@ export default function Nominations({ actor, onLogin }) {
           {results.open && (actor ? <BallotForm preview={!!preview} category={c} results={results} busy={!!busy} saving={busy === c.key}
             vote={value => vote(c.key, value)} /> : <button className="primary-btn" onClick={onLogin}>Войти через Twitch</button>)}
           {error?.key === c.key && <small role="alert" className="red-text">{error.message}</small>}
-        </article>)}</section>
+        </article>)}</div></section>
     </>}
     {manageCars && actor?.role === 'owner' && <CarProposals close={() => setManageCars(false)}
       refresh={() => { revision.current++; setReload(n => n + 1); }} />}
@@ -135,12 +135,13 @@ function Ranking({ category, mine, disabled, show, onVote }) {
     fetching.current = null;
     setFailed(false);
     const top = list.current.scrollTop;
-    if (!more || !top || !loaded.current) {
+    const rowHeight = list.current.querySelector('.nominee')?.offsetHeight;
+    if (!more || !top || !loaded.current || !rowHeight) {
       setTail([]);
       setNext(more);
       return;
     }
-    const offset = Math.max(0, Math.floor((top / 56 - 4) / 20) * 20);
+    const offset = Math.max(0, Math.floor((top / rowHeight - 4) / 20) * 20);
     const controller = new AbortController();
     fetching.current = controller;
     nominationPage(key, 4 + offset, controller.signal).then(page => {
@@ -220,12 +221,12 @@ function BallotForm({ preview, category: { kind, title, key, leaders }, results,
       .then(items => { if (!controller.signal.aborted) setExtra(items); }).catch(() => {}), 250);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [active, login, kind, validLogin, preview]);
-  if (kind === 'viewer') return <ChatterPicker title={title} busy={busy} saving={saving} vote={id => vote({ id })} />;
+  if (kind === 'viewer') return <ChatterPicker category={key} title={title} busy={busy} saving={saving} vote={id => vote({ id })} />;
   const options = kind === 'fixed' ? results.fixed : null;
   const cars = preview ? leaders.map(n => n.login) : extra;
   const suggestions = kind === 'car' ? cars.filter(name => name.toLowerCase().includes(login)) : [...new Set([...(results.streamers || []), ...extra])].filter(s => s.startsWith(login));
   const placeholder = { car: 'Модель и владелец', clip: 'Ссылка на клип Twitch', vod: 'Ссылка на запись Twitch', plate: 'Х123ХХ77 или Х123ХХ777',
-    text: key === 'duo' ? 'Два ника' : key === 'meme' ? 'Фраза или мем' : 'Что случилось?', streamer: 'Ник стримера' }[kind];
+    text: key === 'duo' ? 'Два ника' : key === 'meme' ? 'Мем, фраза или ник' : 'Что случилось?', streamer: 'Ник стримера' }[kind];
   const valid = kind === 'streamer' ? validLogin : kind === 'plate' ? validPlate(value) : !!value.trim();
   return <form onSubmit={async e => {
     e.preventDefault();
@@ -255,7 +256,7 @@ function BallotForm({ preview, category: { kind, title, key, leaders }, results,
   </form>;
 }
 
-function ChatterPicker({ title, vote, busy, saving }) {
+function ChatterPicker({ category, title, vote, busy, saving }) {
   const uid = React.useId();
   const [text, setText] = useState('');
   const [chosen, setChosen] = useState(null);
@@ -275,7 +276,7 @@ function ChatterPicker({ title, vote, busy, saving }) {
     setMessage('Ищем в чате…');
     const timer = setTimeout(async () => {
       try {
-        const list = await searchChatters(query, controller.signal);
+        const list = await searchChatters(query, category, controller.signal);
         if (controller.signal.aborted) return;
         setItems(list);
         setIndex(0);
@@ -285,7 +286,7 @@ function ChatterPicker({ title, vote, busy, saving }) {
       }
     }, 280);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [expanded, query]);
+  }, [expanded, query, category]);
 
   const select = (n) => { setChosen(n); setText(n.login); setActive(false); };
   return <form onSubmit={(e) => { e.preventDefault(); if (chosen && !busy) { vote(chosen.id).then(ok => { if (ok) { setChosen(null); setText(''); } }); } }}>

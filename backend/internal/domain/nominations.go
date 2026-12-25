@@ -1,5 +1,15 @@
 package domain
 
+var StreamerPool = []string{"ravshann", "steel", "renatko", "tadzh", "dedadam", "beton011", "murobenzoo", "dankzlv", "vitollo_13", "blslan", "tengoone"}
+
+func ExcludedViewers(category string) []string {
+	logins := append([]string{"anarabdullaev"}, StreamerPool...)
+	if category == "fail" {
+		logins = append(logins, "ivathe")
+	}
+	return logins
+}
+
 type StreamerVote struct {
 	Login  string `json:"login"`
 	Avatar string `json:"avatar"`

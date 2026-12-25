@@ -459,8 +459,8 @@ export function loadNominations(mine) {
   return request('/year/nominations' + (mine ? '?mine=1' : ''));
 }
 
-export function searchChatters(q, signal) {
-  return request('/year/chatters?q=' + encodeURIComponent(q), { signal }).then(({ data }) => data);
+export function searchChatters(q, category, signal) {
+  return request('/year/chatters?q=' + encodeURIComponent(q) + '&category=' + encodeURIComponent(category), { signal }).then(({ data }) => data);
 }
 
 export function nominationPage(key, offset, signal) {

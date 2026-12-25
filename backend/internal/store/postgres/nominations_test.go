@@ -93,7 +93,7 @@ func TestFindChatters(t *testing.T) {
  ('all:2026','5','{"login":"Cat_123","rank":505}'),('all:2026','6','{"login":"CatX"}')`); err != nil {
 		t.Fatal(err)
 	}
-	list, err := s.FindChatters(ctx, "cat_")
+	list, err := s.FindChatters(ctx, "cat_", "viewer")
 	if err != nil || len(list) != 1 || list[0].ID != "5" {
 		t.Fatal(list, err)
 	}
@@ -117,7 +117,7 @@ func TestBallotBeforeFirstAnnualSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, id := range []string{"1", "4"} {
-		list, err := s.FindChatters(ctx, "cat_")
+		list, err := s.FindChatters(ctx, "cat_", "viewer")
 		if err != nil || len(list) != 1 || list[0].ID != id {
 			t.Fatal(list, err)
 		}
@@ -132,6 +132,29 @@ func TestBallotBeforeFirstAnnualSnapshot(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+		}
+	}
+}
+
+func TestExcludedViewerTotals(t *testing.T) {
+	s := testDatabase(t)
+	ctx := context.Background()
+	for i, login := range []string{"steel", "anarabdullaev", "ivathe", "guest"} {
+		id := fmt.Sprint(i + 1)
+		user, err := s.UpsertTwitchUser(ctx, id, login, login, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, key := range []string{"viewer", "fail"} {
+			if err := s.Nominate(ctx, user.ID, key, domain.Nominee{ID: id, Login: login}, false); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	for key, count := range map[string]int{"viewer": 2, "fail": 1} {
+		page, err := s.NominationPage(ctx, key, 0)
+		if err != nil || page.Total != count || len(page.Leaders) != count || page.Leaders[count-1].Login != "guest" {
+			t.Fatal(page, err)
 		}
 	}
 }

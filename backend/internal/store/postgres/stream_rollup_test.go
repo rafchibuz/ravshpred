@@ -47,7 +47,7 @@ func TestRatingRefreshLockAndCalendar(t *testing.T) {
 			t.Fatal(v)
 		}
 	}
-	picked, err := s.FindChatters(ctx, "aft")
+	picked, err := s.FindChatters(ctx, "aft", "viewer")
 	if err != nil || len(picked) != 1 || picked[0].ID != "1" {
 		t.Fatal(picked, err)
 	}

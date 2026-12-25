@@ -11,13 +11,14 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
 	"github.com/ravshann/predlozhka/backend/internal/domain"
 )
 
-var streamerPool = []string{"ravshann", "steel", "renatko", "tadzh", "dedadam", "beton011", "murobenzoo", "dankzlv", "vitollo_13", "blslan", "tengoone"}
+var streamerPool = domain.StreamerPool
 var transferPool = []string{"steel", "dedadam", "tengoone", "tadzh"}
 
 func isPool(login string) bool { return slices.Contains(streamerPool, strings.ToLower(login)) }
@@ -66,6 +67,11 @@ func twitchReference(kind, raw string) string {
 	return ""
 }
 
+func clipInRecap(created time.Time) bool {
+	start, end := domain.RecapWindow()
+	return !created.Before(start) && created.Before(end)
+}
+
 func (s *Server) resolveNominee(ctx context.Context, db nominationStore, c domain.Nomination, id, value string) (domain.Nominee, error) {
 	var empty domain.Nominee
 	invalid := errors.New("Выберите вариант из списка")
@@ -81,6 +87,9 @@ func (s *Server) resolveNominee(ctx context.Context, db nominationStore, c domai
 		}
 		if n.ID == "" {
 			return empty, invalid
+		}
+		if slices.Contains(domain.ExcludedViewers(c.Key), strings.ToLower(n.Login)) {
+			return empty, errors.New("За этого участника нельзя голосовать в данной номинации")
 		}
 		if n.Avatar == "" {
 			if u, err := s.twitch.UserByLogin(ctx, n.Login); err == nil && u.ID == n.ID {
@@ -118,7 +127,7 @@ func (s *Server) resolveNominee(ctx context.Context, db nominationStore, c domai
 		return domain.Nominee{ID: key, Login: login, Avatar: u.AvatarURL}, nil
 	}
 	prefix := c.Key + ":"
-	if id != "" {
+	if id != "" && c.Kind != "clip" {
 		if !strings.HasPrefix(id, prefix) {
 			return empty, invalid
 		}
@@ -147,39 +156,33 @@ func (s *Server) resolveNominee(ctx context.Context, db nominationStore, c domai
 			return empty, errors.New("Опишите событие в 2–120 символах без ссылок")
 		}
 		return domain.Nominee{ID: fmt.Sprintf("%s%x", prefix, sha256.Sum256([]byte(strings.ToLower(value)))), Login: value}, nil
-	case "clip", "vod":
-		ref := twitchReference(c.Kind, value)
-		if ref == "" {
-			return empty, errors.New("Нужна ссылка на клип или запись Twitch из этой номинации")
-		}
-		n, err := db.NominationProfile(ctx, prefix+ref)
-		if err != nil {
-			return empty, unavailable
-		}
-		if n.ID != "" {
-			return n, nil
-		}
-		start, end := domain.RecapWindow()
-		wrongYear := errors.New("Выберите клип или запись эфира за 2026 год")
-		if c.Kind == "clip" {
-			clip, err := s.twitch.ClipByID(ctx, ref)
+	case "clip":
+		ref := twitchReference("clip", value)
+		if id != "" {
+			var ok bool
+			ref, ok = strings.CutPrefix(id, prefix)
+			if !ok || !slug.MatchString(ref) {
+				return empty, invalid
+			}
+			n, err := db.NominationProfile(ctx, id)
 			if err != nil {
-				return empty, errors.New("Twitch не вернул клип, проверьте ссылку")
+				return empty, unavailable
 			}
-			if clip.CreatedAt.Before(start) || !clip.CreatedAt.Before(end) {
-				return empty, wrongYear
+			if n.ID == "" {
+				return empty, invalid
 			}
-			return domain.Nominee{ID: prefix + ref, Login: clip.Title, Avatar: clip.ThumbnailURL, URL: "https://clips.twitch.tv/" + ref, Channel: clip.BroadcasterName}, nil
 		}
-		v, err := s.twitch.VideoByID(ctx, ref)
-		if err != nil || v.ID != ref {
-			return empty, errors.New("Twitch не вернул запись, проверьте ссылку")
+		if ref == "" {
+			return empty, errors.New("Нужна ссылка на клип Twitch")
 		}
-		if v.Type != "archive" || v.CreatedAt.Before(start) || !v.CreatedAt.Before(end) {
-			return empty, wrongYear
+		clip, err := s.twitch.ClipByID(ctx, ref)
+		if err != nil || clip.CreatedAt.IsZero() {
+			return empty, errors.New("Не удалось проверить дату создания клипа на Twitch. Проверьте ссылку или попробуйте позже")
 		}
-		thumb := strings.NewReplacer("%{width}", "320", "%{height}", "180").Replace(v.ThumbnailURL)
-		return domain.Nominee{ID: prefix + ref, Login: v.Title, Avatar: thumb, URL: "https://www.twitch.tv/videos/" + ref, Channel: v.UserName}, nil
+		if !clipInRecap(clip.CreatedAt) {
+			return empty, errors.New("В номинации «Клип года» принимаются только клипы, созданные в 2026 году по московскому времени")
+		}
+		return domain.Nominee{ID: prefix + ref, Login: clip.Title, Avatar: clip.ThumbnailURL, URL: "https://clips.twitch.tv/" + ref, Channel: clip.BroadcasterName}, nil
 	}
 	return empty, invalid
 }

@@ -4,6 +4,9 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/ravshann/predlozhka/backend/internal/domain"
 )
 
 func TestRecapInputs(t *testing.T) {
@@ -44,6 +47,10 @@ func TestRecapInputs(t *testing.T) {
 	if resolve("drama", "", "один   день") != resolve("drama", "", "Один день") || resolve("drama", "", "Один день") == "" || resolve("drama", "", strings.Repeat("x", 121)) != "" {
 		t.Fatal("text normalization")
 	}
+	event := resolve("viewer-event", "", "Бунт в чате")
+	if event == "" || event == resolve("drama", "", "Бунт в чате") || resolve("viewer-event", "123", "") != "" || resolve("drama", event, "") != "" {
+		t.Fatal("viewer events must be separate from chatters and streamer events")
+	}
 	car := resolve("car", "", "  Honda   NSX — Стил ")
 	if car == "" || car != resolve("car", "", "honda nsx — стил") || car == resolve("car", "", "Honda NSX — Равшан") {
 		t.Fatal("car suggestion normalization")
@@ -55,5 +62,46 @@ func TestRecapInputs(t *testing.T) {
 	}
 	if resolve("car", "meme:other", "") != "" {
 		t.Fatal("cross-category car vote")
+	}
+}
+
+type viewerBallotStub struct {
+	nominationStore
+}
+
+func (viewerBallotStub) Chatter(_ context.Context, id string) (domain.Nominee, error) {
+	return domain.Nominee{ID: id, Login: id, Avatar: "avatar"}, nil
+}
+
+func TestViewerBallotRules(t *testing.T) {
+	for _, tc := range []struct {
+		key, login string
+		allowed    bool
+	}{
+		{"viewer", "Steel", false},
+		{"donor", "ANARABDULLAEV", false},
+		{"fail", "Ivathe", false},
+		{"viewer", "ivathe", true},
+		{"donor", "guest", true},
+	} {
+		c, ok := categoryByKey(tc.key)
+		if !ok || c.Kind != "viewer" {
+			t.Fatal(tc.key)
+		}
+		_, err := (&Server{}).resolveNominee(context.Background(), viewerBallotStub{}, c, tc.login, "")
+		if (err == nil) != tc.allowed {
+			t.Errorf("%+v: %v", tc, err)
+		}
+	}
+	if _, ok := categoryByKey("vod"); ok {
+		t.Fatal("vod is still open")
+	}
+}
+
+func TestClipYearMoscow(t *testing.T) {
+	start := time.Date(2025, 12, 31, 21, 0, 0, 0, time.UTC)
+	end := start.AddDate(1, 0, 0)
+	if clipInRecap(start.Add(-time.Second)) || !clipInRecap(start) || !clipInRecap(end.Add(-time.Second)) || clipInRecap(end) {
+		t.Fatal("incorrect clip year boundary")
 	}
 }
