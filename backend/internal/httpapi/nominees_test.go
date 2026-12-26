@@ -50,6 +50,20 @@ func TestRecapInputs(t *testing.T) {
 	if c, ok := categoryByKey("fart"); !ok || c.Kind != "clip" || resolve("fart", "clip:Example", "") != "" || resolve("clip", "fart:Example", "") != "" {
 		t.Fatal("clip categories must use separate ballots")
 	}
+	for _, key := range []string{"nickname", "breakthrough", "outcast", "sycophant"} {
+		if c, ok := categoryByKey(key); !ok || c.Kind != "viewer" {
+			t.Fatal("expected viewer picker", key)
+		}
+	}
+	if resolve("viewer-telegram", "", " @Chat_Name ") != "viewer-telegram:chat_name" ||
+		resolve("viewer-telegram", "", "chat_name") != "viewer-telegram:chat_name" {
+		t.Fatal("telegram username normalization")
+	}
+	for _, invalid := range []string{"@", "@@name", "two words", "https://t.me/example", "@Steel", "ANARABDULLAEV", strings.Repeat("a", 33)} {
+		if resolve("viewer-telegram", "", invalid) != "" {
+			t.Fatal("invalid telegram nomination", invalid)
+		}
+	}
 	project := resolve("project", "", "Выживание Стаи")
 	if !strings.HasPrefix(project, "project:") || project != resolve("project", "", "выживание  стаи") || resolve("project", "meme:other", "") != "" {
 		t.Fatal("project ballot must accept project names and reject other categories")
@@ -95,6 +109,7 @@ func TestViewerBallotRules(t *testing.T) {
 		allowed    bool
 	}{
 		{"viewer", "Steel", false},
+		{"sycophant", "Steel", false},
 		{"donor", "ANARABDULLAEV", false},
 		{"fail", "Ivathe", false},
 		{"viewer", "ivathe", true},

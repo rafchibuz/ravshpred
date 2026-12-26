@@ -42,6 +42,7 @@ func plate(value string) string {
 	return p
 }
 
+var telegramUsername = regexp.MustCompile("^[a-z0-9_]{1,32}$")
 var slug = regexp.MustCompile("^[a-zA-Z0-9_-]{1,120}$")
 var vodID = regexp.MustCompile("^[1-9][0-9]{0,19}$")
 
@@ -141,6 +142,15 @@ func (s *Server) resolveNominee(ctx context.Context, db nominationStore, c domai
 		return n, nil
 	}
 	switch c.Kind {
+	case "telegram":
+		login := strings.TrimPrefix(strings.ToLower(value), "@")
+		if !telegramUsername.MatchString(login) {
+			return empty, errors.New("Введите ник в Телеграме в формате @username без ссылок и пробелов")
+		}
+		if slices.Contains(domain.ExcludedViewers(c.Key), login) {
+			return empty, errors.New("За этого участника нельзя голосовать в данной номинации")
+		}
+		return domain.Nominee{ID: prefix + login, Login: "@" + login}, nil
 	case "plate":
 		p := plate(value)
 		if p == "" {
