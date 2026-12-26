@@ -47,6 +47,10 @@ func TestRecapInputs(t *testing.T) {
 	if resolve("drama", "", "один   день") != resolve("drama", "", "Один день") || resolve("drama", "", "Один день") == "" || resolve("drama", "", strings.Repeat("x", 121)) != "" {
 		t.Fatal("text normalization")
 	}
+	project := resolve("project", "", "Выживание Стаи")
+	if !strings.HasPrefix(project, "project:") || project != resolve("project", "", "выживание  стаи") || resolve("project", "meme:other", "") != "" {
+		t.Fatal("project ballot must accept project names and reject other categories")
+	}
 	if resolve("viewer-word", "", "з***") == "" || resolve("viewer-word", "123", "") != "" {
 		t.Fatal("viewer word must be a text ballot")
 	}

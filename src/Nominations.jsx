@@ -232,7 +232,7 @@ function BallotForm({ preview, category: { kind, title, key, leaders }, results,
   const cars = preview ? leaders.map(n => n.login) : extra;
   const suggestions = kind === 'car' ? cars.filter(name => name.toLowerCase().includes(login)) : [...new Set([...(results.streamers || []), ...extra])].filter(s => s.startsWith(login));
   const placeholder = { car: 'Модель и владелец', clip: 'Ссылка на клип Twitch', vod: 'Ссылка на запись Twitch', plate: 'Х123ХХ77 или Х123ХХ777',
-    text: { 'viewer-word': 'Слово с цензурой', duo: 'Два ника', meme: 'Мем, фраза или ник', 'viewer-meme': 'Опишите событие, ставшее мемом' }[key] || 'Что случилось?',
+    text: { project: 'Название проекта «Стаи»', 'viewer-word': 'Слово с цензурой', duo: 'Два ника', meme: 'Мем, фраза или ник', 'viewer-meme': 'Опишите событие, ставшее мемом' }[key] || 'Что случилось?',
     streamer: 'Ник стримера' }[kind];
   const valid = kind === 'streamer' ? validLogin : kind === 'plate' ? validPlate(value) : !!value.trim();
   return <form onSubmit={async e => {
