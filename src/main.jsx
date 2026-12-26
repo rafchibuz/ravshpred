@@ -1148,8 +1148,12 @@ function YearReview({ actor, onLogin, tab, navigate }) {
   </main>;
 }
 
+const yearClipChannels = [
+  'ravshann', 'steel', 'renatko', 'ravshanbtw', 'steelaaga', 'renatkobmw', 'tadzh', 'dedadam', 'dankzlv', 'vitollo_13', 'blslan',
+];
+
 function YearClips() {
-  const [channel, setChannel] = useState('ravshann');
+  const [channel, setChannel] = useState(yearClipChannels[0]);
   const [selected, setSelected] = useState(null);
   const [lists, setLists] = useState({});
   const [error, setError] = useState('');
@@ -1167,7 +1171,7 @@ function YearClips() {
   }, [channel, items, retry]);
   return <>
     <div className="year-channels">
-      {['ravshann', 'steel', 'renatko'].map((name) =>
+      {yearClipChannels.map((name) =>
         <button key={name} onClick={() => setChannel(name)} aria-pressed={channel === name}>{name}</button>)}
       <small>Топ-100 по просмотрам · 2026</small>
     </div>

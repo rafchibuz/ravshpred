@@ -180,7 +180,7 @@ func (s *Server) resolveNominee(ctx context.Context, db nominationStore, c domai
 			return empty, errors.New("Не удалось проверить дату создания клипа на Twitch. Проверьте ссылку или попробуйте позже")
 		}
 		if !clipInRecap(clip.CreatedAt) {
-			return empty, errors.New("В номинации «Клип года» принимаются только клипы, созданные в 2026 году по московскому времени")
+			return empty, fmt.Errorf("В номинации «%s» принимаются только клипы, созданные в 2026 году по московскому времени", c.Title)
 		}
 		return domain.Nominee{ID: prefix + ref, Login: clip.Title, Avatar: clip.ThumbnailURL, URL: "https://clips.twitch.tv/" + ref, Channel: clip.BroadcasterName}, nil
 	}

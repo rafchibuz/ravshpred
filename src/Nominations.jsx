@@ -55,8 +55,11 @@ export default function Nominations({ actor, onLogin }) {
     setError(null);
     try {
       if (preview) {
-        const candidate = key !== 'clip' && answer.id && preview.data.find(c => c.key === key).leaders.find(n => n.id === answer.id);
-        const resolved = candidate || await previewNominee(key, answer);
+        const category = preview.data.find(c => c.key === key);
+        const candidate = answer.id && category.leaders.find(n => n.id === answer.id);
+        const resolved = candidate && category.kind === 'clip'
+          ? await previewNominee(key, { value: candidate.url })
+          : candidate || await previewNominee(key, answer);
         setPreview(previewVote(preview, key, resolved));
         return true;
       }
@@ -91,14 +94,14 @@ export default function Nominations({ actor, onLogin }) {
       </div>}
       <p className="ballot-note">Лайк засчитывается как голос. Проценты считаются по зрителям, аватарки справа показывают выбор стримеров.</p>
       <section className="ballot-layout"><div className="ballot-grid">{results.data.filter(c => (c.kind === 'viewer' || c.key.startsWith('viewer-')) === (group === 'viewer')).map(c =>
-        <article className={'panel ballot' + (c.kind === 'clip' ? ' ballot-clip' : '')} key={(preview ? 'test:' : 'live:') + c.key}>
+        <article className={'panel ballot' + (c.key === 'clip' ? ' ballot-clip' : '')} key={(preview ? 'test:' : 'live:') + c.key}>
           <div className="ballot-title"><h2>{c.title}</h2><p>{c.hint}</p>
             {actor?.role === 'owner' && !preview &&
               <button className="merge-cars" onClick={() => setManaging(c)}>Номинанты</button>}
             {c.kind === 'car' && actor?.role === 'owner' && !preview &&
               <button className="merge-cars" onClick={() => setManageCars(true)}>Объединить дубли</button>}</div>
           <div className="ballot-caption"><span>Голосов зрителей · {c.total.toLocaleString('ru-RU')}</span><span>Стримеры</span></div>
-          <Ranking key={reload + ':' + (c.merges || 0)} category={c} mine={(preview ? preview.mine : mine)[c.key]} show={setMedia} disabled={!results.open || !!busy}
+          <Ranking key={reload + ':' + (c.merges || 0)} category={c} mine={(preview ? preview.mine : mine)[c.key]} show={item => setMedia({ ...item, kind: c.kind })} disabled={!results.open || !!busy}
             onVote={id => vote(c.key, { id })} />
           {results.open && (actor ? <BallotForm preview={!!preview} category={c} results={results} busy={!!busy} saving={busy === c.key}
             vote={value => vote(c.key, value)} /> : <button className="primary-btn" onClick={onLogin}>Войти через Twitch</button>)}
@@ -116,7 +119,8 @@ export default function Nominations({ actor, onLogin }) {
 function NomineeDetails({ item, close }) {
   const ref = useRef(null);
   useEffect(() => { ref.current.showModal(); }, []);
-  const [kind, id] = item.id.split(':');
+  const { kind } = item;
+  const [, id] = item.id.split(':');
   const src = (kind === 'clip' ? 'https://clips.twitch.tv/embed?clip=' : 'https://player.twitch.tv/?video=v')
     + encodeURIComponent(id) + '&parent=' + encodeURIComponent(location.hostname) + '&autoplay=false';
   return <dialog className="ballot-player" ref={ref} onClose={close}>

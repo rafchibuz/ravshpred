@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"net/http"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -17,7 +18,9 @@ type yearCache struct {
 	clips   map[string][]twitch.Clip
 }
 
-var yearChannels = []string{"ravshann", "steel", "renatko"}
+var yearChannels = []string{
+	"ravshann", "steel", "renatko", "ravshanbtw", "steelaaga", "renatkobmw", "tadzh", "dedadam", "dankzlv", "vitollo_13", "blslan",
+}
 
 func (s *Server) yearRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/owner/year/nominees/{category}", s.manageNominees)
@@ -109,9 +112,7 @@ func (s *Server) warmYearClips(ctx context.Context) {
 
 func (s *Server) yearClips(w http.ResponseWriter, r *http.Request) {
 	channel := r.PathValue("channel")
-	switch channel {
-	case "ravshann", "steel", "renatko":
-	default:
+	if !slices.Contains(yearChannels, channel) {
 		writeError(w, 400, "channel", "Неизвестный канал")
 		return
 	}
