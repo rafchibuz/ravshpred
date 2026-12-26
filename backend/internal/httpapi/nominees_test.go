@@ -50,7 +50,7 @@ func TestRecapInputs(t *testing.T) {
 	if c, ok := categoryByKey("fart"); !ok || c.Kind != "clip" || resolve("fart", "clip:Example", "") != "" || resolve("clip", "fart:Example", "") != "" {
 		t.Fatal("clip categories must use separate ballots")
 	}
-	for _, key := range []string{"nickname", "breakthrough", "outcast", "sycophant"} {
+	for _, key := range []string{"female-viewer", "nickname", "breakthrough", "outcast", "sycophant"} {
 		if c, ok := categoryByKey(key); !ok || c.Kind != "viewer" {
 			t.Fatal("expected viewer picker", key)
 		}
