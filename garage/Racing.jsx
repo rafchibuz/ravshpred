@@ -3,6 +3,7 @@ import { ArrowUp, Check, Flag, Gauge, LockKeyhole, Target, Wrench, Zap } from 'l
 import { cars } from './catalog.js';
 import { parts, specs, telemetry, gears, limiterLimit, launchLimit } from './drive.js';
 import { money, seconds, art, Plate } from './vehicle.jsx';
+import { RaceTrack } from './RaceTrack.jsx';
 import './racing.css';
 
 const stock = cars.filter(c => c.price);
@@ -143,28 +144,6 @@ function Lobby({room,player,act,keyName}) {
   </section>;
 }
 
-function Track({drivers,elapsed,player}) {
-  return <div className="finish">
-    {drivers.map(d=>{
-      const status = telemetry(d,elapsed);
-      return <div key={d.player ?? 'bot'}>
-        <div className="track-label">
-          <b>{d.player===player?'Вы':d.name} · {d.car}</b>
-          <span>{timeOf(status) || Math.floor(status.distance)+' м'}</span>
-        </div>
-        <div className="lane">
-          <svg style={{left:'calc((100% - 70px) * '+(status.distance/402)+')'}} viewBox="0 0 84 32" width="70" aria-hidden="true">
-            <path fill={d.player===player?'#ad85ff':'#ff626f'} d="M2 23V10L13 9 23 3H47L61 12 78 15 83 21V25H2Z"/>
-            <path fill="#13152a" d="M17 11L25 5H33V12ZM36 5H46L56 12H36Z"/>
-            <path fill="#ffe" d="M72 16L79 17 81 20H75Z"/>
-            {[18,65].map(x=><circle key={x} cx={x} cy="24" r="6" fill="#12131f" stroke="#cbcbd3" strokeWidth="2"/>)}
-          </svg>
-        </div>
-      </div>;
-    })}
-  </div>;
-}
-
 function Drive({room,player,act,keyName}) {
   const elapsed = useClock(true) - room.green;
   const d = room.drivers.find(r=>r.player===player);
@@ -189,9 +168,11 @@ function Drive({room,player,act,keyName}) {
   const prompt = stopped ? 'Ждём соперника' : !s.gear ? launch ? 'Газ!' : 'Ждите зелёного' :
     !canShift ? 'До финиша' : sweet ? 'Переключай!' : remaining<0 ? 'Отсечка!' : 'Разгон';
   return <section className="panel driving">
+    <RaceTrack room={room} player={player}/>
     <div className="dash">
-      <small className="label">{room.stake?'Банк '+money(room.stake*2):'Тренировка'} · 402 м · {d.car}</small>
+      <div className="race-signals"><small className="label">{room.stake?'Банк '+money(room.stake*2):'Тренировка'} · 402 м</small>
       <div className={'lights '+(elapsed<0?'red':'green')}><i/><i/><i/></div>
+      <span>{Math.max(0,Math.min(elapsed,s.finish ?? Infinity)/1000).toFixed(2)} с</span></div>
       <div className="gauge-readout">
         <div><small>Передача</small><strong>{s.gear||'N'} <em>/ {gears}</em></strong></div>
         <h2 className={sweet || launch ? 'sweet':''}>{prompt}</h2>
@@ -203,34 +184,55 @@ function Drive({room,player,act,keyName}) {
       </div>
       <p>{stopped || (launch ? 'На старт осталось '+((launchLimit-elapsed)/1000).toFixed(1)+' с' :
         canShift && remaining<0 ? 'До схода '+((limiterLimit+remaining)/1000).toFixed(1)+' с' :
-        last ? last.label+' · +'+last.loss+' мс' : s.gear ? 'Реакция '+d.inputs[0]+' мс' : 'Ранний старт означает сход')}</p>
+        last ? last.label+(last.loss?' · +'+last.loss+' мс':'') : s.gear ? 'Реакция '+d.inputs[0]+' мс' : 'Ранний старт означает сход')}</p>
       <button className={sweet || launch ? 'shift-now' : 'primary'} disabled={blocked} onClick={press}>
         {s.gear?<ArrowUp/>:<Zap/>}{!s.gear?'Газ':canShift?'На '+(s.gear+1)+'-ю':'Финиш'} <kbd>{keyName || 'Пробел'}</kbd>
       </button>
     </div>
-    <Track drivers={room.drivers} player={player} elapsed={elapsed}/>
   </section>;
 }
 
 export function Drag(ctx) {
   const {car,plate,me,act,go,room,challenges,keyName} = ctx;
   const [stake,setStake] = useState('100');
+  const [recording,saveRace] = useState(null);
+  const [replay,startReplay] = useState(null);
+  useEffect(()=>{
+    if (room?.green) {
+      saveRace(room);
+      startReplay(null);
+    }
+  },[room]);
+  useEffect(()=>{
+    if (!replay) return;
+    const timer=setTimeout(()=>startReplay(null),replay.duration+700);
+    return ()=>clearTimeout(timer);
+  },[replay]);
   if (room) return room.green ? <Drive {...ctx}/> : <Lobby {...ctx}/>;
   if (!car) return <Locked go={go}/>;
+  const finished = recording && me.lastRace;
+  const preview = {drivers:[{player:ctx.player,car:car.name},{player:null,car:car.name,name:'Бот'}]};
+  const watch = ()=>{
+    const duration = Math.max(...[finished.own,finished.rival].map(s=>s.finish || (s.end ? s.end+limiterLimit : s.fault==='Пропуск старта' ? launchLimit : 0)));
+    startReplay({...recording,green:Date.now()+1000,duration:duration+1000});
+  };
   const valid = Number.isInteger(+stake) && +stake>=10 && +stake<=Math.min(me.balance,10000);
   const {time,window} = specs(car);
   return <>
-    <section className="panel workshop">
-      <img alt={car.name} src={art(car.id)}/>
+    <section className="panel staging">
+      <RaceTrack room={replay || recording || preview} player={ctx.player} result={replay ? null : finished}/>
       <div className="pad">
-        <small className="label">402 м · {seconds(time)} · зона {window} мс</small>
-        <h2>{car.name}</h2>{plate && <Plate value={plate.plate}/>}
-        <p>На зелёный жми газ. Переключайся в зелёной зоне кнопкой или клавишей {keyName || 'пробел'}. На пятой машина финиширует сама.</p>
         <div className="controls">
-          <button className="soft" onClick={()=>act('practice')}><Flag/> Тренировка</button>
+          <button className="primary" onClick={()=>act('practice')}><Flag/> Тренировка</button>
           <button onClick={()=>go('Тюнинг')}><Wrench/> Тюнинг</button>
+          {finished && <button className="soft" onClick={()=>replay ? startReplay(null) : watch()}>
+            {replay ? 'Завершить повтор' : 'Повтор заезда'}
+          </button>}
+          <small className="label">402 м · {seconds(time)} · зона {window} мс</small>
+          {plate && <Plate value={plate.plate}/>}
         </div>
-        <p>Победы {me.wins} / {me.races} · Рекорд {me.best ? seconds(me.best) : '—'}</p>
+        <p>На зелёный жми газ. Переключайся в зелёной зоне кнопкой или клавишей {keyName || 'пробел'}. На пятой машина финиширует сама.</p>
+        <small>Победы {me.wins} / {me.races} · Рекорд {me.best ? seconds(me.best) : '—'}</small>
       </div>
     </section>
     {me.lastRace && <Result data={me.lastRace}/>}
