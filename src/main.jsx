@@ -538,6 +538,7 @@ function Sidebar({ route, navigate, role, unread, actor, castingAccess, collapse
     { key: 'clips', label: 'Топ клипы', icon: Clapperboard },
     { key: 'vods', label: 'Записи стримов', icon: VideoIcon },
     { key: 'rating', label: 'РЕЙТИНГ', icon: Trophy },
+    ...(import.meta.env.DEV && import.meta.env.MODE === 'garage' ? [{ key: 'garage', label: 'Гараж', icon: Trophy }] : []),
     ...(castingAccess ? [{ key: 'casting', label: 'Кастинг', icon: ClipboardList }] : []),
     { key: 'news', label: 'Новости', icon: Newspaper },
     { key: 'unban', label: 'Разбан', icon: ShieldAlert },
@@ -554,6 +555,7 @@ function Sidebar({ route, navigate, role, unread, actor, castingAccess, collapse
 
   const primaryKeys = new Set(['home', 'year', 'community', 'ravshtok', 'submit']);
   const go = (key) => {
+    if (key === 'garage') return window.location.assign('/garage/');
     navigate(key);
     setMobileOpen(false);
   };
