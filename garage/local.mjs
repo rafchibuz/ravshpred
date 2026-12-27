@@ -1,6 +1,6 @@
 import { createServer } from 'vite';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { applyAction, importRating, initialState, snapshot } from './economy.js';
+import { applyAction, importRating, initialState, snapshot, tick } from './economy.js';
 
 const ephemeral = process.argv.includes('--ephemeral');
 const port = ephemeral ? 5187 : 5186;
@@ -24,13 +24,24 @@ if (process.argv.includes('--rating')) {
   current.revision++;
 }
 
+function advance() {
+  const next = tick(current);
+  if (current !== next) persist(next);
+}
+
 async function garage(req, res) {
   res.setHeader('Content-Type','application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
   try {
     if (req.headers.host !== '127.0.0.1:' + port || req.headers['sec-fetch-site'] === 'cross-site')
       throw new Error('Только локальный доступ');
-    let player = Number(new URL(req.url, origin).searchParams.get('player'));
+    const query = new URL(req.url, origin).searchParams;
+    let player = Number(query.get('player'));
+    advance();
+    if (req.method === 'GET' && query.get('since') === String(current.revision)) {
+      res.writeHead(204);
+      return res.end();
+    }
     let result;
     if (req.method === 'POST' && req.headers.origin === origin && req.headers['content-type'] === 'application/json') {
       let body = '';
@@ -40,6 +51,7 @@ async function garage(req, res) {
       }
       const action = JSON.parse(body);
       player = action.player;
+      advance();
       const change = applyAction(current, action);
       persist(change.state);
       result = change.result;
@@ -63,4 +75,7 @@ const server = await createServer({
 });
 await server.listen();
 if (process.argv.includes('--rating')) persist(current);
+setInterval(() => {
+  try { advance(); } catch (error) { console.error('Ошибка сохранения заезда', error); }
+}, 200).unref();
 console.log('Гараж · ' + origin + '/garage/');

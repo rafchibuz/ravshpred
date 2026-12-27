@@ -1,3 +1,5 @@
+import { parts } from './drive.js';
+import { advanceRaces, myRoom, raceAction } from './duels.js';
 import { randomInt } from 'node:crypto';
 import { cars, specials, plateCost, crateCost, wheel, reds, groups, minePayout, rarity } from './catalog.js';
 import { validPlate } from '../src/plate.js';
@@ -135,7 +137,20 @@ function execute(state, a, rand, now) {
   const my = uid => state.items.find(i => i.uid === uid && i.owner === who);
   const item = my(a.uid);
   const inUse = i => i.uid === p.car || i.uid === p.plate;
+  if (['shop','equip','tune'].includes(a.type))
+    check(!myRoom(state,who), 'Завершите заезд или отмените вызов');
   switch (a.type) {
+    case 'tune': {
+      check(item && !item.plate && !item.price, 'Выберите свою машину вне продажи');
+      const part = parts.find(x => x.key === a.part);
+      check(part);
+      item.mods ??= {};
+      const level = item.mods[part.key] || 0;
+      check(level < part.costs.length, 'Уже максимальный уровень');
+      post(p, -part.costs[level], item.name + ' · ' + part.name + ' ' + (level+1));
+      item.mods[part.key] = level + 1;
+      return {text:part.name + ' · уровень ' + (level+1)};
+    }
     case 'stream': {
       check(!p.twitch, 'Симуляция доступна только в демопрофиле');
       const s = p.stats;
@@ -191,39 +206,26 @@ function execute(state, a, rand, now) {
       delete lot.price;
       return { text: name + ' в гараже' };
     }
-    case 'ready':
-    case 'launch': {
-      const car = cars.find(c => c.id === my(p.car)?.id);
-      check(car, 'Выберите свою машину в гараже');
-      if (a.type === 'ready') {
-        check(!p.race || now > p.race.green + 5000);
-        p.race = { green: now + 2000 + rand(2000) };
-        return { text: 'Ждите зелёного' };
-      }
-      check(p.race, 'Сначала встаньте на старт');
-      const reaction = now - p.race.green;
-      delete p.race;
-      p.races++;
-      if (reaction < 0 || reaction > 5000) return { text: reaction < 0 ? 'Фальстарт' : 'Старт пропущен' };
-      const elapsed = Math.round(car.time * 1000) + reaction;
-      const rival = Math.round(car.time * 1000) + 250 + rand(351);
-      const win = elapsed < rival;
-      if (win) p.wins++;
-      p.best = Math.min(elapsed, p.best ?? Infinity);
-      return { text: win ? 'Победа!' : elapsed === rival ? 'Ничья' : 'Соперник быстрее', reaction, elapsed, rival };
-    }
+    case 'practice': case 'challenge': case 'join': case 'withdraw': case 'confirm': case 'drive':
+      return raceAction(state,a,rand,now,post);
     case 'wheel': case 'roulette': case 'mines': case 'reveal': case 'cash':
       return play(p, a, rand);
     default: throw new Error('Неизвестное действие');
   }
 }
 
+export function tick(source, now = Date.now()) {
+  return advanceRaces(source, now, post);
+}
+
 export function applyAction(source, action, rand = randomInt, now = Date.now()) {
-  check(source.revision === action.revision, 'Данные обновились. Проверьте баланс и повторите действие');
+  // Parallel controls are checked against room identity and each driver's own input sequence.
+  if (!['drive','confirm','withdraw','join'].includes(action.type))
+    check(source.revision === action.revision, 'Данные обновились. Проверьте баланс и повторите действие');
   const state = structuredClone(source);
   const result = execute(state, action, rand, now);
   state.revision++;
-  return { state, result };
+  return { state: tick(state,now), result };
 }
 
 export function snapshot(state, player) {
@@ -235,6 +237,9 @@ export function snapshot(state, player) {
   const names = state.players.map(p => p.name);
   const ranking = state.players.map((p,id) => ({ id, name:p.name, balance:p.balance }))
     .sort((a,b) => b.balance - a.balance || a.id-b.id);
-  return { revision: state.revision, player, names, me, items: state.items,
+  const room = myRoom(state,player);
+  const challenges = (state.rooms || []).filter(r => r.drivers.length === 1)
+    .map(r => ({id:r.id, host:r.drivers[0], stake:r.stake}));
+  return { revision: state.revision, player, names, me, items: state.items, room, challenges,
     ranking: ranking.slice(0,100), rank: ranking.findIndex(p => p.id === player) + 1 };
 }

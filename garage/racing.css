@@ -1,0 +1,110 @@
+.shop-tools,.shop-line,.saving,.entrant,.controls,.track-label,.splits,.gauge-readout {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.shop-tools,.shop-line,.track-label,.gauge-readout {justify-content:space-between}
+.shop-tools,.saving {margin-bottom:20px}
+.showroom img {aspect-ratio:2.05;display:block}
+.showroom h3 {font-size:20px;margin-top:6px}
+.shop-line {margin:14px 0}
+.shop-line strong {font-size:19px;color:#ffcf74}
+.shop-line button {display:flex;margin:0;width:auto;padding:6px 10px;min-height:34px;background:transparent;color:var(--muted)}
+.shop-line button[aria-pressed=true],.saving svg {color:#c79bff}
+.showroom progress {width:100%;margin-bottom:16px}
+.selected-car {border-color:#ad7aff}
+.saving {padding:17px 24px;color:var(--muted)}
+.saving b {color:white}
+.saving div {flex:1;min-width:170px}
+.saving progress {width:98%}
+.workshop {display:grid;grid-template-columns:1.35fr 1fr;align-items:center;background:linear-gradient(115deg,#100d17,#201b2c)}
+.workshop img {width:100%;display:block;mask-image:linear-gradient(90deg,black 88%,transparent)}
+.workshop .stats {margin:24px 0}
+.tuning,.race-result,.lobby {margin-top:20px}
+.tuning h3 {display:block;margin:10px 0 15px;font-size:21px}
+.tuning button {width:100%}
+.levels {display:flex;gap:5px}
+.levels i {width:33%;height:6px;background:#3a3444;border-radius:4px}
+.levels .installed {background:var(--green)}
+.lobby form {flex-wrap:wrap}
+.lobby input {max-width:125px}
+.lobby .heading {margin-bottom:8px}
+.entrant {padding:16px 0;border-top:1px solid var(--border)}
+.entrant span {color:var(--muted);flex:1;min-width:180px}
+.entrant b:last-child {color:var(--green)}
+.splits span {margin-top:18px;padding:7px 10px;background:#24242e;border-radius:9px;color:#c5c2ce;font-size:13px}
+.driving {background:radial-gradient(ellipse at top,#2b2144,transparent 65%),#12121c;font-variant-numeric:tabular-nums}
+.dash {padding:26px;text-align:center;max-width:800px;margin:auto}
+.dash .lights {justify-content:center;margin:26px 0}
+.gauge-readout {font-size:16px;margin:12px 0}
+.gauge-readout div {display:grid;min-width:110px;text-align:left}
+.gauge-readout div:last-child {text-align:right}
+.gauge-readout strong {font-size:34px;font-weight:900;font-style:italic;letter-spacing:-1px}
+.gauge-readout small,.gauge-readout em {font-size:12px;color:var(--muted);letter-spacing:1px;text-transform:uppercase}
+.gauge-readout h2 {font-size:30px;font-weight:900;font-style:italic;text-transform:uppercase}
+.sweet {color:var(--green)}
+.tach {position:relative;height:34px;background:#37334a;transform:skewX(-11deg);border-radius:4px;overflow:hidden}
+.tach div {height:100%;background:linear-gradient(90deg,#7745ff,#c794ff)}
+.tach i {position:absolute;inset:0 0 0 auto;background:#44ffad70;border:2px solid #6affc3}
+.tach:after {content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(2.5% - 3px),#151424 0 2.5%)}
+.dash button {width:min(360px,100%);height:60px;font-size:20px;touch-action:manipulation}
+.shift-now {background:var(--green);color:#08241b}
+.shift-now:enabled:hover {background:#42ffc4}
+.dash kbd {font:12px 'Segoe UI',sans-serif;opacity:.85;border:1px solid;padding:2px 6px;border-radius:5px}
+.track-label span {color:var(--muted)}
+.driving .lane {height:38px}
+.driving .finish {gap:14px}
+@media(max-width:850px) {
+  .workshop {grid-template-columns:1fr}
+  .workshop img {mask-image:linear-gradient(black 80%,transparent);max-height:265px;object-fit:contain}
+  .workshop .pad {padding-top:10px}
+  .tuning {grid-template-columns:1fr}
+}
+@media(max-width:600px) {
+  .dash,.driving .finish,.lobby {padding:16px}
+  .gauge-readout div {min-width:60px}
+  .gauge-readout strong {font-size:24px}
+  .gauge-readout h2 {font-size:19px;width:100%;order:3}
+  .gauge-readout small {font-size:10px}
+  .dash .lights {margin:15px 0}
+  .dash button {height:54px}
+  .dash kbd {display:none}
+  .track-label,.lobby,.workshop {font-size:13px}
+  .lobby input {width:90px}
+  .race-result .stats {flex-wrap:wrap;row-gap:12px}
+  .race-result .stats b {font-size:16px}
+  .splits {gap:5px;margin-top:12px}
+  .splits span {margin-top:0}
+  .shop-tools {gap:3px}
+  .saving button {width:100%}
+}
+.duo-link,.pair-title a {color:#c79bff;font-size:14px;text-decoration:none}
+.split {display:grid;height:100dvh;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto minmax(0,1fr)}
+.pair-title {grid-column:1/-1;display:flex;justify-content:space-between;padding:9px 2%;background:#241c34}
+.seat {overflow:auto;position:relative;transform:translateZ(0);scrollbar-width:thin}
+.seat+.seat {border-left:2px solid #5b4088}
+.seat .brand,.seat footer {display:none}
+.seat .bar {min-height:56px;gap:7px;flex-wrap:wrap}
+.seat nav {margin-bottom:10px}
+.seat nav button {padding:10px 0}
+.seat .heading {margin:14px 0}
+.seat .workshop,.seat .cards,.seat .duo {grid-template-columns:1fr}
+.seat .workshop img {object-fit:contain;max-height:160px;mask-image:linear-gradient(black 80%,transparent)}
+.seat .pad {padding:16px}
+.seat .dash {padding:15px}
+.seat .dash .lights {margin:12px auto}
+.seat .dash h2 {font-size:21px}
+.seat .gauge-readout div {min-width:65px}
+.seat .gauge-readout strong {font-size:23px}
+.seat .showroom {grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+.seat .showroom h3 {font-size:17px}
+.seat .starter .car-image {background-size:contain}
+.seat .stats b {font-size:16px}
+.seat .finish {padding:12px}
+.seat .driving {margin-bottom:14px}
+.seat aside {position:sticky;bottom:15px;margin-left:10px;width:fit-content}
+@media(max-width:900px) {
+  .split {grid-template-columns:1fr;grid-template-rows:auto repeat(2,minmax(0,1fr))}
+  .seat+.seat {border-left:0;border-top:2px solid #5b4088}
+  .seat:has(.driving) header,.seat:has(.driving) nav,.seat:has(.driving) .heading,.seat .driving .finish {display:none}
+  .seat .dash {padding:6px}
+  .seat .dash p,.seat .dash .lights,.seat .gauge-readout {margin:6px auto}
+  .seat .dash kbd {display:inline}
+  .seat .gauge-readout h2 {width:auto;order:0;font-size:16px}
+}

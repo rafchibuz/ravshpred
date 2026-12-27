@@ -7,7 +7,6 @@ import { validPlate } from '../src/plate.js';
 const zero = () => 0;
 const run = (state,type,params={},rand=zero,now=10000) =>
   applyAction(state,{ revision:state.revision, player:0, type, ...params },rand,now);
-const starter = { model:'priora' };
 
 test('снимок рейтинга начисляется один раз и переживает изменение позиции',()=>{
   const state = initialState();
@@ -24,23 +23,6 @@ test('снимок рейтинга начисляется один раз и п
   importRating(state,Array.from({length:110},(_,i)=>({...entry,twitch_id:String(i+500)})));
   assert.equal(snapshot(state,0).ranking.length,100);
   assert.equal(snapshot(state,0).rank,113);
-});
-
-test('без машины заезд закрыт, после покупки проверяется реакция и фальстарт',()=>{
-  const s = initialState();
-  assert.throws(()=>run(s,'ready'));
-  assert.throws(()=>run(s,'shop',starter));
-  const funded = run(s,'stream').state;
-  const shop = run(funded,'shop',starter).state;
-  assert.equal(shop.players[0].balance,200);
-  const ready = run(shop,'ready').state;
-  assert.equal(run(ready,'launch').result.text,'Фальстарт');
-  const win = run(ready,'launch',{},zero,12110);
-  assert.equal(win.result.elapsed,17510);
-  assert.equal(win.state.players[0].wins,1);
-  assert.throws(()=>run(win.state,'launch'));
-  const removed = run(ready,'equip',{uid:shop.players[0].car}).state;
-  assert.throws(()=>run(removed,'launch'));
 });
 
 test('продажа атомарна, активный предмет защищён, повторная покупка отклоняется',()=>{

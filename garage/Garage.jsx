@@ -1,23 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Warehouse, Flag, PackageOpen, Store, Trophy, Wallet, Dice5, Radio, Crown, ArrowRight,
-  ChevronLeft, ChevronRight, Coins, History, LockKeyhole, Check, Gauge, CarFront, Diamond, Bomb, CircleUserRound, X } from 'lucide-react';
+  ChevronLeft, ChevronRight, Coins, History, LockKeyhole, Check, Wrench, ShoppingBag, Gauge, CarFront, Diamond, Bomb, CircleUserRound, X } from 'lucide-react';
 import { cars, specials, plateCost, crateCost, rarity, groups, reds, wheel, minePayout } from './catalog.js';
 import './garage.css';
 
-const images = import.meta.glob('./*.webp', { eager:true, import:'default' });
-const art = id => images['./' + id + '.webp'];
-const money = n => n.toLocaleString('ru-RU') + ' R$';
-const seconds = ms => (ms/1000).toFixed(3) + ' с';
+import { money, seconds, art, Plate } from './vehicle.jsx';
+import { specs } from './drive.js';
+import { Drag, Showroom, Tune, Goal } from './Racing.jsx';
+
 const tabs = [
-  ['Гараж',Warehouse], ['Драг',Flag], ['Контейнеры',PackageOpen], ['МРЭО',CarFront],
+  ['Гараж',Warehouse], ['Автосалон',ShoppingBag], ['Драг',Flag], ['Тюнинг',Wrench], ['Контейнеры',PackageOpen], ['МРЭО',CarFront],
   ['Рынок',Store], ['Игры',Dice5], ['Топ-100',Trophy], ['История',History],
 ];
-function Plate({value}) {
-  return <span className="number"><strong>{value[0]} <b>{value.slice(1,4)}</b> {value.slice(4,6)}</strong>
-    <span>{value.slice(6)}<small>RUS <i/></small></span></span>;
-}
-
 function Hero({items, go}) {
   const [index, set] = useState(0);
   const model = specials[index];
@@ -54,8 +49,9 @@ function Garage(ctx) {
   const enough = me.balance >= starter.price;
   const owned = inventory.some(i=>!i.plate);
   return <>
-    <Hero {...ctx}/>
-    <div className="heading"><h2>Мой гараж</h2><span>{inventory.length} предм.</span></div>
+    {!ctx.keyName && <Hero {...ctx}/>}
+    <div className="heading"><h2>Мой гараж</h2><button onClick={()=>go('Автосалон')}>Автосалон <ArrowRight/></button></div>
+    <Goal {...ctx}/>
     <div className="duo">
       <section className="panel starter">
         <div className="car-image" style={{backgroundImage:'url('+art(model.id)+')'}}/>
@@ -63,7 +59,7 @@ function Garage(ctx) {
           <small className="label"><Gauge size={16}/>{car ? 'На старте' : 'Автосалон'}</small>
           <h2>{model.name}</h2>
           {car ? <>
-            {plate ? <Plate value={plate.plate}/> : <p>402 м за {model.time} с + реакция</p>}
+            {plate ? <Plate value={plate.plate}/> : <p>402 м · {seconds(specs(car).time)}</p>}
             <button className="primary" onClick={()=>go('Драг')}>На драг <Flag/></button>
           </> : <>
             <div className="price"><b>{money(Math.min(me.balance,starter.price))}</b> / {money(starter.price)}</div>
@@ -77,7 +73,7 @@ function Garage(ctx) {
       <Streams {...ctx}/>
     </div>
     {owned && !car && <p>Для участия в драге выберите машину из инвентаря.</p>}
-    <div className="heading"><h2>Инвентарь</h2><button onClick={()=>go('Рынок')}>На рынок <ArrowRight/></button></div>
+    <div className="heading"><h2>Инвентарь</h2>{!ctx.keyName && <button onClick={()=>go('Рынок')}>На рынок <ArrowRight/></button>}</div>
     <div className="cards">{inventory.map(i=><Item {...ctx} item={i} key={i.uid}/>)}</div>
     {!inventory.length && <div className="panel empty">Здесь появятся купленные машины и полученные номера.</div>}
   </>;
@@ -96,6 +92,7 @@ function Item({item, me, player, names, act, market}) {
     <div className="pad">
       <small className="label">{item.edition ? '★ Стример · ' + item.edition : item.plate ? rarity(item.plate) : 'Серийный'} · #{item.uid}</small>
       <h3>{item.plate || item.name}</h3>
+      {!item.plate && <p>402 м · {seconds(specs(item).time)} · Тюнинг {specs(item).level}/9 · Зона {specs(item).window} мс</p>}
       {market && <p>Продавец · {names[item.owner]}</p>}
       {item.price ? owner ?
         <button onClick={()=>act('cancel',data)}>Снять с продажи · {money(item.price)}</button> :
@@ -134,58 +131,6 @@ function Drops({items,me,act,tab,result,go}) {
         <small className="label">{available.includes(item) ? 'Доступно · 1 из 1' : 'Выдано'}</small><h3>{item.plate || item.name}</h3>
       </div></article>)}</div></>}
   </>;
-}
-function Race({result,finished}) {
-  const {elapsed,rival,reaction,text} = result;
-  return <div className="finish">
-    <b role="status">{finished ? text : 'Заезд…'} · реакция {reaction} мс</b>
-    {[elapsed,rival].map((time,index)=><div key={index}>
-      {index?'Соперник':'Вы'} {finished && ' · '+seconds(time)}
-      <div className="lane">
-        <svg style={{animationDuration:time/4+'ms'}} viewBox="0 0 84 32" width="70" aria-hidden="true">
-          <path fill={index?'#ff646d':'#ab8aff'} d="M2 23V10L13 9 23 3H47L61 12 78 15 83 21V25H2Z"/>
-          <path fill="#13152a" d="M17 11L25 5H33V12ZM36 5H46L56 12H36Z"/>
-          <path fill="#ffe" d="M72 16L79 17 81 20H75Z"/>
-          {[18,65].map(x=><circle key={x} cx={x} cy="24" r="6" fill="#12131f" stroke="#cbcbd3" strokeWidth="2"/>)}
-        </svg>
-      </div>
-    </div>)}
-  </div>;
-}
-function Drag({car,plate,me,act,go,result}) {
-  const [now,set] = useState(Date.now);
-  const green = me.race?.green;
-  const [lastFinish,finish] = useState(null);
-  const racing = result?.elapsed && result !== lastFinish;
-  useEffect(()=>{
-    if (!result?.elapsed) return;
-    const duration = Math.max(result.elapsed,result.rival)/4;
-    const timer=setTimeout(()=>finish(result),matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : duration);
-    return ()=>clearTimeout(timer);
-  },[result]);
-  useEffect(()=>{
-    if (!green) return;
-    set(Date.now());
-    const timer=setInterval(()=>{set(Date.now()); if(Date.now()>green+5000) clearInterval(timer);},20);
-    return ()=>clearInterval(timer);
-  },[green]);
-  if (!car) return <section className="panel empty"><LockKeyhole/><h2>Нужна своя машина</h2><p>Заработайте монеты на эфирах, купите машину или выберите её в инвентаре.</p><button onClick={()=>go('Гараж')}>В гараж</button></section>;
-  const live = green && now <= green+5000;
-  const ready = live && now >= green;
-  return <section className="panel drag">
-    <img alt={car.name} src={art(car.id)}/>
-    <div className="pad">
-      <small className="label">402 метра · соперник того же класса</small>
-      <h2>{car.name}</h2>{plate && <Plate value={plate.plate}/>}
-      <p>Нажмите «Газ» сразу после зелёного сигнала. Время реакции прибавляется ко времени машины.</p>
-      <div className={'lights '+(ready?'green':live?'red':'')}><i/><i/><i/></div>
-      <button className="primary" disabled={!!racing} onClick={()=>act(live?'launch':'ready')}>{live ? (ready ? 'Газ!' : 'Газ · ждите зелёного') : 'Встать на старт'}</button>
-      {green && !live && <p>Окно старта закрыто</p>}
-      {result && !result.elapsed && <p role="status">{result.text}</p>}
-      {!racing && <p>Победы {me.wins} / {me.races} · Рекорд {me.best ? seconds(me.best) : '—'}</p>}
-    </div>
-    {result?.elapsed && <Race result={result} finished={!racing}/>}
-  </section>;
 }
 function Wheel({x}) {
   const colors = ['#4b485f','#9558ff','#2696ba','#ee6491','#f68540','#ffea70'];
@@ -243,14 +188,20 @@ function Games({me,act,result,clear,revision}) {
   </section>;
 }
 
-function App() {
+function App({seat}) {
+  const duo = seat !== undefined;
+  const sessionKey = duo ? 'garage-seat-'+seat : 'garage-player';
+  const notice = useRef(null);
+  const surface = useRef(null);
+  const keyName = duo ? (seat===0?'A':'L') : null;
   const [state,set] = useState(null);
-  const [tab,setTab] = useState('Гараж');
+  const [tab,setTab] = useState(duo?'Драг':'Гараж');
   const [error,fail] = useState('');
   const [busy,lock] = useState(false);
   const pending = useRef(false);
+  const [goals,setGoals] = useState(()=>JSON.parse(localStorage.getItem('garage-goals') || '{}'));
   const clear = ()=>{fail('');set(s=>({...s,result:null}));};
-  function go(next) { clear(); setTab(next); window.scrollTo(0,0); }
+  function go(next) { clear(); setTab(next); (surface.current.closest('.seat') || window).scrollTo(0,0); }
   async function load(player=0, action) {
     if(pending.current) return;
     pending.current=true;
@@ -265,15 +216,49 @@ function App() {
         fail(data.error);
         const fresh = await (await fetch(url)).json();
         if (!fresh.error) set(fresh);
-      } else set(data);
+      } else {
+        set(data);
+        sessionStorage.setItem(sessionKey,String(player));
+        if (!action && data.room) setTab('Драг');
+      }
     } catch { fail('Нет связи с локальным сервером. Обновите страницу.'); }
     finally { lock(false); pending.current=false; }
   }
-  useEffect(()=>{load();},[]);
+  useEffect(()=>{load(Number(sessionStorage.getItem(sessionKey) ?? seat ?? 0));},[]);
+  const raceId = state?.room?.id;
+  const green = state?.room?.green;
+  useEffect(()=>{
+    if (tab==='Драг' && surface.current) (surface.current.closest('.seat') || window).scrollTo(0,0);
+  },[raceId,green,tab]);
+  const id = state?.player;
+  const revision = state?.revision;
+  useEffect(()=>{
+    if (id == null || (!duo && tab !== 'Драг' && !raceId)) return;
+    let active = true;
+    let loading = false;
+    async function refresh() {
+      if (pending.current || loading) return;
+      loading = true;
+      try {
+        const response = await fetch('/garage-api?player='+id+'&since='+revision);
+        if (!response.ok || response.status===204) return;
+        const data = await response.json();
+        if (active && !pending.current) {
+          set(s=>s.player===id && s.revision<data.revision ? data : s);
+          if (data.room?.green) setTab('Драг');
+        }
+      } catch {
+        if (active) fail('Нет связи с сервером заезда');
+      } finally { loading = false; }
+    }
+    const timer=setInterval(refresh,state.room ? 160 : 800);
+    refresh();
+    return ()=>{active=false;clearInterval(timer);};
+  },[tab,id,revision]);
   const note = error || (!['Драг','Игры','Контейнеры','МРЭО'].includes(tab) && state?.result?.text);
   useEffect(()=>{
     if(!note || error) return;
-    const timer = setTimeout(()=>document.getElementById('notice')?.classList.add('hide'),3200);
+    const timer = setTimeout(()=>notice.current?.classList.add('hide'),3200);
     return ()=>clearTimeout(timer);
   },[state,error]);
   if (!state) return <main>{error || 'Загрузка гаража…'}</main>;
@@ -282,21 +267,30 @@ function App() {
   const car = inventory.find(i=>i.uid===me.car);
   const plate = inventory.find(i=>i.uid===me.plate);
   const act = (type,args={})=>load(player,{type,...args});
-  const ctx = {...state,car,plate,inventory,go,tab,act,clear};
+  const goal = cars.find(c=>c.id===goals[player] && c.price && !inventory.some(i=>i.id===c.id));
+  const pickGoal = model=>{
+    const updated = {...JSON.parse(localStorage.getItem('garage-goals')||'{}'),[player]:model?.id};
+    localStorage.setItem('garage-goals',JSON.stringify(updated));
+    setGoals(updated);
+  };
+  const ctx = {...state,car,plate,inventory,go,tab,act,clear,goal,pickGoal,keyName};
   const offers = items.filter(i=>i.price);
   return <>
     <header><div className="bar">
       <a href="/" className="brand" title="На главную"><Flag/> RAVSHANN</a>
-      <span className="badge">Локальный тест</span>
+      <span className="badge">{duo?'Игрок '+(seat+1)+' · '+keyName:'Локальный тест'}</span>
       <button className="balance" onClick={()=>go('История')}><Coins/>{money(me.balance)}</button>
       <label className="account"><CircleUserRound/><select disabled={busy} aria-label="Профиль" value={player} onChange={e=>load(+e.target.value)}>
         {names.map((name,i)=><option key={i} value={i}>{name}</option>)}</select></label>
     </div></header>
-    <main>
-      <nav>{tabs.map(([title,Icon])=><button key={title} aria-current={tab===title?'page':undefined} onClick={()=>go(title)}><Icon/>{title}</button>)}</nav>
+    <main ref={surface}>
+      <nav>{tabs.filter(([title])=>!duo || ['Гараж','Драг','Тюнинг','Автосалон'].includes(title)).map(([title,Icon])=><button key={title} aria-current={tab===title?'page':undefined} onClick={()=>go(title)}><Icon/>{title}</button>)}</nav>
+      {state.room && tab!=='Драг' && <button className="primary" onClick={()=>go('Драг')}>Вернуться в заезд</button>}
       <div key={player+'-'+tab} inert={busy && tab!=='Драг'} className="content">
         {tab!=='Гараж' && <div className="heading"><h2>{tab}</h2><span>#{rank} по балансу</span></div>}
         {tab==='Гараж' && <Garage {...ctx}/>}
+        {tab==='Автосалон' && <Showroom {...ctx}/>}
+        {tab==='Тюнинг' && <Tune {...ctx}/>}
         {tab==='Драг' && <Drag {...ctx}/>}
         {['МРЭО','Контейнеры'].includes(tab) && <Drops {...ctx}/>}
         {tab==='Рынок' && <>
@@ -311,7 +305,11 @@ function App() {
       </div>
       <footer><Wallet/> Только виртуальные монеты · Без покупки и вывода · Локальные данные</footer>
     </main>
-    {note && <aside id="notice" role="status" key={state.revision+'-'+note}>{note}<button aria-label="Закрыть" onClick={clear}><X/></button></aside>}
+    {note && <aside ref={notice} role="status" key={state.revision+'-'+note}>{note}<button aria-label="Закрыть" onClick={clear}><X/></button></aside>}
   </>;
 }
-createRoot(document.getElementById('garage')).render(<App/>);
+const duo = new URLSearchParams(location.search).has('duo');
+createRoot(document.getElementById('garage')).render(duo ? <div className="split">
+  <div className="pair-title"><b>Драг вдвоём · A и L</b><a href="./">Один экран</a></div>
+  {[0,1].map(i=><section className="seat" key={i}><App seat={i}/></section>)}
+</div> : <App/>);

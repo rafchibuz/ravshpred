@@ -1,5 +1,14 @@
 export const cars = [
   { id: 'priora', name: 'LADA Priora', color: 'Белый жемчуг', time: 17.4, price: 3000 },
+  { id: 'civic', name: 'Honda Civic EK', color: 'Красный', time: 16.6, price: 5500 },
+  { id: 'e36', name: 'BMW M3 E36', color: 'Серебро', time: 15.8, price: 9500 },
+  { id: 'evo', name: 'Mitsubishi Lancer Evo VII', color: 'Жёлтый', time: 14.9, price: 15000 },
+  { id: 'supra', name: 'Toyota Supra A80', color: 'Апельсин', time: 14.1, price: 22000 },
+  { id: 'c63', name: 'Mercedes-AMG C 63 S', color: 'Изумруд', time: 13.4, price: 33000 },
+  { id: 'rs6', name: 'Audi RS 6 Avant', color: 'Белый жемчуг', time: 12.6, price: 48000 },
+  { id: 'gtr', name: 'Nissan GT-R R35', color: 'Графит', time: 11.9, price: 68000 },
+  { id: 'porsche', name: 'Porsche 911 Turbo S', color: 'Жёлтый', time: 11.1, price: 96000 },
+  { id: 'sf90', name: 'Ferrari SF90 Stradale', color: 'Красный', time: 10.4, price: 145000 },
   { id: 'm5', name: 'BMW M5 F10', color: 'Синий металлик', time: 12.1, edition: 'RavshanN' },
   { id: 'x5', name: 'BMW X5 M', color: 'Графит', time: 12.5, edition: 'RavshanN' },
 ];
