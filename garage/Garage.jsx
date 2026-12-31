@@ -2,7 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Warehouse, Flag, PackageOpen, Store, Trophy, Wallet, Dice5, Radio, Crown, ArrowRight,
   ChevronLeft, ChevronRight, Coins, History, LockKeyhole, Check, Wrench, ShoppingBag, Gauge, CarFront, Diamond, Bomb, CircleUserRound, X } from 'lucide-react';
-import { cars, specials, plateCost, crateCost, rarity, groups, reds, wheel, minePayout } from './catalog.js';
+import { PlateSlot, PlateInfo } from './PlateSlot.jsx';
+import { conditionOf, tierOf, tiers } from './plates.js';
+import { CarPreview } from './CarPreview.jsx';
+import { cars, specials, crateCost, groups, reds, wheel, minePayout } from './catalog.js';
 import './garage.css';
 
 import { money, seconds, art, Plate } from './vehicle.jsx';
@@ -16,7 +19,7 @@ const tabs = [
 function Hero({items, go}) {
   const [index, set] = useState(0);
   const model = specials[index];
-  const taken = items.some(i => i.id === model.id);
+  const taken = items.some(i => i.id === model.id || (model.plate && i.plate === model.plate));
   return <section className="hero" style={{'--art':'url(' + art(model.plate ? 'm5' : model.id) + ')'}}>
     <div className="hero-copy">
       <small className="label"><Crown size={16}/> Серия стримера · {model.edition}</small>
@@ -24,7 +27,7 @@ function Hero({items, go}) {
       <p>{model.color || 'Личный номер'} <span>•</span> 1 экземпляр</p>
       <button className="primary" onClick={()=>go(taken ? 'Рынок' : 'Контейнеры')}>{taken ? 'Уже выдано · на рынок' : 'К контейнеру'} <ArrowRight/></button>
     </div>
-    <div className="slides"><b>0{index+1} <span>/ 0{specials.length}</span></b>
+    <div className="slides"><b>{String(index+1).padStart(2,'0')} <span>/ {String(specials.length).padStart(2,'0')}</span></b>
       <button aria-label="Предыдущий" onClick={()=>set((index+specials.length-1)%specials.length)}><ChevronLeft/></button>
       <button aria-label="Следующий" onClick={()=>set((index+1)%specials.length)}><ChevronRight/></button>
     </div>
@@ -44,7 +47,7 @@ function Streams({me, act}) {
 }
 function Garage(ctx) {
   const {me, car, plate, inventory, go, act} = ctx;
-  const starter = cars[0];
+  const starter = cars.filter(c=>c.price).reduce((a,b)=>a.price<b.price?a:b);
   const model = cars.find(c => c.id === car?.id) || starter;
   const enough = me.balance >= starter.price;
   const owned = inventory.some(i=>!i.plate);
@@ -54,12 +57,13 @@ function Garage(ctx) {
     <Goal {...ctx}/>
     <div className="duo">
       <section className="panel starter">
-        <div className="car-image" style={{backgroundImage:'url('+art(model.id)+')'}}/>
+        {car && specs(car).level>0 ? <div className="car-image"><CarPreview car={car}/></div> :
+          <div className="car-image" style={{backgroundImage:'url('+art(model.id)+')'}}/>}
         <div className="info">
           <small className="label"><Gauge size={16}/>{car ? 'На старте' : 'Автосалон'}</small>
           <h2>{model.name}</h2>
           {car ? <>
-            {plate ? <Plate value={plate.plate}/> : <p>402 м · {seconds(specs(car).time)}</p>}
+            {plate ? <Plate value={plate.plate} item={plate}/> : <p>402 м · {seconds(specs(car).time)}</p>}
             <button className="primary" onClick={()=>go('Драг')}>На драг <Flag/></button>
           </> : <>
             <div className="price"><b>{money(Math.min(me.balance,starter.price))}</b> / {money(starter.price)}</div>
@@ -74,13 +78,44 @@ function Garage(ctx) {
     </div>
     {owned && !car && <p>Для участия в драге выберите машину из инвентаря.</p>}
     <div className="heading"><h2>Инвентарь</h2>{!ctx.keyName && <button onClick={()=>go('Рынок')}>На рынок <ArrowRight/></button>}</div>
-    <div className="cards">{inventory.map(i=><Item {...ctx} item={i} key={i.uid}/>)}</div>
+    <Collection {...ctx} entries={inventory}/>
     {!inventory.length && <div className="panel empty">Здесь появятся купленные машины и полученные номера.</div>}
   </>;
 }
 
+function Collection({entries,market, ...ctx}) {
+  const [type,filter] = useState('all');
+  const [order,sort] = useState('default');
+  if (!entries.length) return null;
+  const plates = entries.filter(i=>i.plate);
+  const visible = type==='plates' ? plates : type==='cars' ? entries.filter(i=>!i.plate) : entries.slice();
+  const grade = item=>tiers.indexOf(tierOf(item.plate));
+  if (order==='price') visible.sort((a,b)=>a.price-b.price);
+  if (order==='rare') visible.sort((a,b)=>grade(b)-grade(a) || conditionOf(a).wear-conditionOf(b).wear);
+  if (order==='wear') visible.sort((a,b)=>conditionOf(a).wear-conditionOf(b).wear);
+  return <>
+    <div className="shop-tools">
+      <div className="toggle">
+        {[['all','Все',entries.length],['cars','Машины',entries.length-plates.length],['plates','Номера',plates.length]].map(([key,title,count])=>
+          <button key={key} className={type===key?'soft':''} aria-pressed={type===key}
+            onClick={()=>{filter(key);sort(key==='plates'?'rare':'default');}}>{title} · {count}</button>)}
+      </div>
+      {(market || type==='plates') && <select aria-label="Порядок предметов" value={order} onChange={e=>sort(e.target.value)}>
+        <option value="default">{market?'Без сортировки':'Сначала новые'}</option>
+        {type==='plates' && <><option value="rare">Сначала редкие</option><option value="wear">Меньше износ</option></>}
+        {market && <option value="price">Сначала дешевле</option>}
+      </select>}
+    </div>
+    <div className="cards">{visible.map(i=><Item {...ctx} item={i} market={market} key={i.uid}/>)}</div>
+    {!visible.length && <div className="panel empty">{type==='plates'?'Номеров пока нет':'Машин пока нет'}</div>}
+  </>;
+}
+
 function Picture({item}) {
-  return item.plate ? <div className="plate-art"><Plate value={item.plate}/></div> : <img alt={item.name} src={art(item.id)}/>;
+  if(item.plate) return <div className="plate-art" style={{'--accent':tierOf(item.plate).color}}>
+    <Plate value={item.plate} item={item.uid ? item : undefined}/>
+  </div>;
+  return specs(item).level ? <CarPreview car={item}/> : <img alt={item.name} src={art(item.id)}/>;
 }
 function Item({item, me, player, names, act, market}) {
   const [price,set] = useState('500');
@@ -90,8 +125,9 @@ function Item({item, me, player, names, act, market}) {
   return <article className="panel item">
     <Picture item={item}/>
     <div className="pad">
-      <small className="label">{item.edition ? '★ Стример · ' + item.edition : item.plate ? rarity(item.plate) : 'Серийный'} · #{item.uid}</small>
+      <small className="label">{item.edition ? '★ Стример · ' + item.edition : item.plate ? 'МРЭО' : 'Серийный'} · #{item.uid}</small>
       <h3>{item.plate || item.name}</h3>
+      {item.plate && <PlateInfo item={item}/>}
       {!item.plate && <p>402 м · {seconds(specs(item).time)} · Тюнинг {specs(item).level}/9 · Зона {specs(item).window} мс</p>}
       {market && <p>Продавец · {names[item.owner]}</p>}
       {item.price ? owner ?
@@ -106,30 +142,29 @@ function Item({item, me, player, names, act, market}) {
   </article>;
 }
 
-function Drops({items,me,act,tab,result,go}) {
-  const crate = tab === 'Контейнеры';
-  const cost = crate ? crateCost : plateCost;
-  const available = specials.filter(s=>!items.some(i=>i.id === s.id));
+function Crates({items,me,act,result,go}) {
+  const cost = crateCost;
+  const available = specials.filter(s=>!items.some(i=>i.id === s.id || (s.plate && i.plate===s.plate)));
   const award = result?.award;
   return <>
     <section className="panel opening">
       <div key={award?.uid} className={award ? 'reveal' : ''}>
-        {award ? <Picture item={award}/> : crate ? <img alt="" src={art('box')}/> : <div className="plate-art"><Plate value="А777АА77"/></div>}
+        {award ? <Picture item={award}/> : <img alt="" src={art('box')}/>}
       </div>
       <div className="pad">
-        <small className="label">{award ? 'В инвентаре' : crate ? 'Коллекция · RavshanN' : 'Случайный номер'}</small>
-        <h2>{award ? result.text : crate ? 'Контейнер стримера' : 'Выдача номеров'}</h2>
-        <p>{crate ? (available.length ? '1% на один из оставшихся предметов стримера с равными шансами. 20% на генерацию номера с зеркальными цифрами, 79% на обычную генерацию.' : 'Серия стримера собрана. 20% на генерацию зеркальных цифр, 80% на обычную генерацию.') :
-          'Каждый номер с регионом существует в одном экземпляре. Могут выпасть зеркалки, тройные цифры и красивые серии. Личные номера выдаются только в контейнерах.'}</p>
-        <button className="primary" disabled={me.balance<cost} onClick={()=>act(crate?'crate':'roll')}>{crate?'Открыть':'Получить номер'} · {money(cost)}</button>
+        <small className="label">{award ? 'В инвентаре' : 'Коллекция · RavshanN'}</small>
+        <h2>{award ? result.text : 'Контейнер стримера'}</h2>
+        {award?.plate && <PlateInfo item={award}/>}
+        <p>{available.length ? '1% на один из оставшихся предметов стримера с равными шансами. 20% на генерацию номера с зеркальными цифрами, 79% на обычную генерацию.' : 'Серия стримера собрана. 20% на генерацию зеркальных цифр, 80% на обычную генерацию.'}</p>
+        <button className="primary" disabled={me.balance<cost} onClick={()=>act('crate')}>Открыть · {money(cost)}</button>
         {me.balance < cost && <p>Не хватает {money(cost-me.balance)}</p>}
         {award && <button onClick={()=>go('Гараж')}>В гараж <ArrowRight/></button>}
       </div>
     </section>
-    {crate && <><div className="heading"><h2>Серия стримера</h2><span>Осталось {available.length} из {specials.length}</span></div>
+    <div className="heading"><h2>Серия стримера</h2><span>Осталось {available.length} из {specials.length}</span></div>
       <div className="cards">{specials.map(item=><article key={item.id} className="panel item"><Picture item={item}/><div className="pad">
         <small className="label">{available.includes(item) ? 'Доступно · 1 из 1' : 'Выдано'}</small><h3>{item.plate || item.name}</h3>
-      </div></article>)}</div></>}
+      </div></article>)}</div>
   </>;
 }
 function Wheel({x}) {
@@ -150,7 +185,7 @@ function Wheel({x}) {
     <div className="groups">{wheel.map((s,i)=><span key={s.x}><b style={{borderBottom:'3px solid '+colors[i]}}>×{s.x}</b> {s.weight}%</span>)}</div>
   </>;
 }
-function Games({me,act,result,clear,revision}) {
+function Games({me,act,result,clear,revision,go}) {
   const [game,set] = useState(me.mine?'mines':'roulette');
   const [stake,wager] = useState('100');
   const [bet,pick] = useState('red');
@@ -161,7 +196,7 @@ function Games({me,act,result,clear,revision}) {
   const mult = groups.find(g=>g[0]===bet)?.[2] || 36;
   return <section className="panel games">
     <div className="toggle">{[['roulette','Рулетка'],['wheel','Колесо'],['mines','Минёр']].map(([key,title])=>
-      <button className={game===key?'primary':''} key={key} onClick={()=>{clear();set(key);}}>{title}</button>)}</div>
+      <button className={game===key?'primary':''} key={key} onClick={()=>{clear();set(key);}}>{title}</button>)}<button onClick={()=>go('МРЭО')}>Автомат номеров</button></div>
     {game==='roulette' && <>
       <div className="board">{Array.from({ length:37 },(_,n)=>
         <button key={n} onClick={()=>pick(n)} aria-pressed={bet===n} className={n===0?'zero':reds.includes(n)?'red':''}>{n}</button>)}</div>
@@ -284,7 +319,7 @@ function App({seat}) {
         {names.map((name,i)=><option key={i} value={i}>{name}</option>)}</select></label>
     </div></header>
     <main ref={surface}>
-      <nav>{tabs.filter(([title])=>!duo || ['Гараж','Драг','Тюнинг','Автосалон'].includes(title)).map(([title,Icon])=><button key={title} aria-current={tab===title?'page':undefined} onClick={()=>go(title)}><Icon/>{title}</button>)}</nav>
+      <nav inert={busy && tab!=='Драг'}>{tabs.filter(([title])=>!duo || ['Гараж','Драг','Тюнинг','Автосалон'].includes(title)).map(([title,Icon])=><button key={title} aria-current={tab===title?'page':undefined} onClick={()=>go(title)}><Icon/>{title}</button>)}</nav>
       {state.room && tab!=='Драг' && <button className="primary" onClick={()=>go('Драг')}>Вернуться в заезд</button>}
       <div key={player+'-'+tab} inert={busy && tab!=='Драг'} className="content">
         {tab!=='Гараж' && <div className="heading"><h2>{tab}</h2><span>#{rank} по балансу</span></div>}
@@ -292,10 +327,11 @@ function App({seat}) {
         {tab==='Автосалон' && <Showroom {...ctx}/>}
         {tab==='Тюнинг' && <Tune {...ctx}/>}
         {tab==='Драг' && <Drag {...ctx}/>}
-        {['МРЭО','Контейнеры'].includes(tab) && <Drops {...ctx}/>}
+        {tab==='МРЭО' && <PlateSlot {...ctx}/>}
+        {tab==='Контейнеры' && <Crates {...ctx}/>}
         {tab==='Рынок' && <>
           <p>Продажа доступна в инвентаре. Для проверки сделки выберите другой профиль вверху страницы.</p>
-          <div className="cards">{offers.map(i=><Item {...ctx} key={i.uid} market item={i}/>)}</div>
+          <Collection {...ctx} entries={offers} market/>
           {!offers.length && <div className="panel empty">Открытых лотов нет</div>}
         </>}
         {tab==='Игры' && <Games {...ctx}/>}

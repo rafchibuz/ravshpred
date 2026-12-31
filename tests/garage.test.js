@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { applyAction, initialState, importRating, rouletteMultiplier, snapshot } from '../garage/economy.js';
-import { groups, specials, rarity, wheel } from '../garage/catalog.js';
+import { tierOf } from '../garage/plates.js';
+import { groups, specials, wheel } from '../garage/catalog.js';
 import { validPlate } from '../src/plate.js';
 
 const zero = () => 0;
@@ -52,13 +53,13 @@ test('предметы стримера выдаются в единственн
     assert.equal(result.award.id,special.id);
     s = state;
   }
-  assert.equal(rarity('Х001АМ193'),'Стример');
-  assert.equal(rarity('К707МР77'),'Зеркальный');
-  assert.equal(rarity('Х777АВ93'),'Легендарный');
+  assert.equal(tierOf('Х001АМ193').title,'Стример');
+  assert.equal(tierOf('К707МР77').title,'Зеркальный');
+  assert.equal(tierOf('Х777АВ93').title,'Легендарный');
   const {state,result} = run(s,'crate',{player:1});
   assert.ok(validPlate(result.award.plate));
-  assert.throws(()=>run(state,'roll'));
-  const forced = [0,11,0,4,2,1,1,1,1,1];
+  assert.notEqual(run(state,'roll').result.award.plate,result.award.plate);
+  const forced = [9999,0,0];
   assert.notEqual(run(s,'roll',{},()=>forced.shift()).result.award.plate,'Х001АМ193');
 });
 

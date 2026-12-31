@@ -1,0 +1,57 @@
+.slot-layout{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(316px,1fr);gap:20px}
+.slot-main{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:32px 22px;background:radial-gradient(ellipse at 50% 30%,#49266f,transparent 58%),linear-gradient(160deg,#1f152e,#14121e 80%);container-type:inline-size}
+.slot-main:before{content:'';position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(110deg,transparent 0 16px,#ffffff03 17px 18px);mask-image:linear-gradient(black,transparent 62%)}
+.slot-title h2{font-style:italic;letter-spacing:-.04em;font-size:clamp(26px,5.6cqw,42px);margin-top:8px;font-weight:900}
+.slot-title p{margin:8px auto 24px;color:#c5bbd9}
+.slot-machine{position:relative;width:86%;margin-right:8%;border-radius:18px;background:linear-gradient(165deg,#9084b2,#28203e 12%,#564075 46%,#181425 77%,#56447b);padding:0 2cqw;box-shadow:0 0 0 2px #191124,0 0 0 3px #8f68c4,0 15px 40px #09061288,inset 0 2px 2px #e6deff82}
+.rail{height:clamp(18px,4cqw,28px);background:radial-gradient(circle,#fffbd4 0 10%,#ffb344 15%,#f3902829 28%,transparent 34%) 0 50%/4cqw 100% repeat-x;filter:drop-shadow(0 0 4px #ffba68)}
+.active .rail{animation:sweep .4s linear infinite}
+@keyframes sweep{to{background-position:4cqw 50%}}
+.reels{position:relative;display:grid;grid-template-columns:repeat(6,1fr) 1.65fr;gap:.45cqw;border:5px solid #100c19;box-shadow:0 0 0 1px #cec2f4a8,0 6px 6px #0005;border-radius:10px;overflow:hidden;background:#161522}
+.reel{height:21cqw;overflow:hidden;background:linear-gradient(#666477,#c4bfd4 15%,#fff 42%,#eeeaf4 62%,#aaa8b9 86%,#5a566b);color:#110f19;mask-image:linear-gradient(#fff9,white 25% 75%,#fff9)}
+.reel>div{height:13cqw;margin-top:4cqw;transform:translateY(var(--stop))}
+.reel strong{display:grid;place-items:center;height:100%;font-size:8cqw;line-height:1;font-family:Arial,sans-serif;font-weight:900}
+.reel.region strong{font-size:5.7cqw;letter-spacing:-.04em}
+.reel.region{background:linear-gradient(#676373,#e6d3ad,#fff4d8,#dcc6a6,#695348)}
+.reels:after{content:'';pointer-events:none;position:absolute;inset:18% 0;border-block:1px solid #21113640;box-shadow:0 -4cqw 0 #120d2730,0 4cqw 0 #120d2730}
+.rolling{animation:roll var(--time) cubic-bezier(.16,.66,.28,1) both}
+@keyframes roll{0%{transform:translateY(0)}95%{transform:translateY(calc(var(--stop) - 6%))}100%{transform:translateY(var(--stop))}}
+.slot-machine .lever{position:absolute;top:-7%;left:100%;height:100%;width:11%;border:0;padding:0;background:transparent;overflow:visible}
+.slot-machine .lever:hover:enabled{background-color:transparent}
+.slot-machine .lever:before{content:'';position:absolute;left:0;top:51%;width:85%;height:35%;border-radius:0 9px 9px 0;background:linear-gradient(#827a92,#e6e2ec 15%,#625574 40%,#2a2637);box-shadow:0 7px 10px #07040f70}
+.lever i{position:absolute;bottom:32%;left:42%;height:63%;width:20%;transform-origin:50% 100%;background:linear-gradient(90deg,#918697,white,#736c89);border-radius:6px}
+.lever i:after{content:'';position:absolute;top:0;left:50%;width:6.5cqw;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-40%);background:radial-gradient(circle at 34% 23%,#ffdfe7 3%,#fa4e5e 21%,#dc123d 49%,#69062a 80%);box-shadow:0 5px 15px #f327534f,inset -2px -3px 4px #45001980}
+.active .lever i{animation:pull .55s ease-in-out}
+@keyframes pull{45%{transform:scaleY(.21)}}
+.slot-controls,.slot-prize,.slot-won,.owned-plate{display:grid;justify-items:center;gap:12px}
+.slot-controls{margin-top:26px}
+.slot-controls .primary{min-width:min(275px,85cqw);font-size:16px;min-height:48px}
+.slot-controls span,.slot-prize>span,.slot-won>small{font-size:13px;color:#bbb5c9}
+.slot-prize{margin-top:20px;align-content:center;min-height:194px;border-top:1px solid #ffffff15;padding-top:20px;width:100%}
+.slot-won{animation:appear .38s ease-out}
+.slot-won .number,.owned-plate .number{box-shadow:0 0 0 2px var(--accent),0 0 25px color-mix(in srgb,var(--accent) 25%,transparent)}
+.plate-info{display:flex;align-items:center;justify-content:center;gap:6px 10px;flex-wrap:wrap;font-size:13px;color:#d9d4e5}
+.plate-info b,.odds-row b{color:var(--grade)}
+.plate-info small{color:#aba7b8;font-size:12px}
+.item .plate-info{justify-content:flex-start;margin:8px 0}
+.item .plate-art,.owned-plate{background:radial-gradient(ellipse at 50% 80%,color-mix(in srgb,var(--accent,#9568db) 28%,#18131d),#15131f 80%)}
+.owned-plate{gap:20px}
+.number.used{position:relative;overflow:hidden;isolation:isolate}
+.number.used:after{content:'';pointer-events:none;position:absolute;inset:0;opacity:var(--wear);background:repeating-linear-gradient(139deg,transparent 0 11px,#5b412737 11.5px 12px,transparent 13px 20px),radial-gradient(ellipse at 1% 96%,#744724,transparent 40%),radial-gradient(ellipse at 80% 0,#82482275,transparent 54%),radial-gradient(circle,#624e32aa .7px,transparent 1px) 0 0/13px 9px;box-shadow:inset 0 0 8px #734522}
+.odds h3{margin-top:6px}
+.odds-row{display:flex;align-items:center;justify-content:space-between;margin:9px 0;padding:9px 13px;border-left:3px solid var(--grade);border-radius:4px 10px 10px 4px;background:linear-gradient(90deg,color-mix(in srgb,var(--grade) 11%,transparent),#ffffff02);font-size:14px}
+.odds-row small{display:block;color:#b1adbe}
+.odds summary{cursor:pointer;color:#ceb6ff}
+.odds details{font-size:13px;color:var(--muted)}
+.odds details div{margin-top:4px}
+.car-preview{display:block;width:100%;height:auto;background:radial-gradient(ellipse at 50% 87%,#60428544,transparent 75%),linear-gradient(180deg,#0f0d1e,#352746 67%,#19172b 68%,#242033 95%,#181523)}
+.car-image .car-preview{height:100%;object-fit:contain}
+.item .car-preview{aspect-ratio:2.18;object-fit:contain}
+.workshop .car-preview{align-self:stretch;height:100%;object-fit:contain}
+.tuning .label{display:block}
+.tuning small.visual-mod{display:block;color:#cfb2ff;margin-bottom:14px;font-size:13px}
+.tuning .compare,.workshop .compare{margin-left:8px}
+.shop-tools .soft[aria-pressed=true]{border-color:#b084fc}
+@media(max-width:850px){.slot-layout{grid-template-columns:minmax(0,1fr)}.slot-main{padding:24px 12px}.workshop .car-preview{max-height:300px}}
+@media(max-width:520px){.slot-machine{width:88%;margin-right:9%;border-radius:10px}.reels{border-width:3px}.slot-prize{min-height:165px}.slot-controls .primary{min-width:210px}.workshop .compare{margin:8px 0 0}.slot-prize .controls{justify-content:center}.rail{background-size:6cqw 100%}}
+@media(prefers-reduced-motion:reduce){.rolling,.active .lever i,.active .rail{animation:none}}

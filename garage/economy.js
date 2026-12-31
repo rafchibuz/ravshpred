@@ -1,7 +1,8 @@
 import { parts } from './drive.js';
 import { advanceRaces, myRoom, raceAction } from './duels.js';
 import { randomInt } from 'node:crypto';
-import { cars, specials, plateCost, crateCost, wheel, reds, groups, minePayout, rarity } from './catalog.js';
+import { cars, specials, plateCost, crateCost, wheel, reds, groups, minePayout } from './catalog.js';
+import { letters, regions, spinPlate, tierOf, conditionOf } from './plates.js';
 import { validPlate } from '../src/plate.js';
 
 function check(ok, message = 'Проверьте параметры действия') {
@@ -66,11 +67,11 @@ function issue(state, owner, data) {
 function rollPlate(state, mirror, rand) {
   const used = new Set([...state.items, ...specials].map(i => i.plate));
   const pick = a => a[rand(a.length)];
-  const letter = () => pick('АВЕКМНОРСТУХ');
+  const letter = () => pick(letters);
   for (let i = 0; i < 100; i++) {
     const digits = String(rand(999) + 1).padStart(3, '0');
     const plate = letter() + (mirror ? digits.slice(0,2) + digits[0] : digits)
-      + letter() + letter() + pick(['77','93','193','23','50','97','78','99','777']);
+      + letter() + letter() + pick(regions);
     if (validPlate(plate) && !used.has(plate)) return { plate };
   }
   throw new Error('Не удалось подобрать свободный номер');
@@ -171,12 +172,12 @@ function execute(state, a, rand, now) {
       const crate = a.type === 'crate';
       const cost = crate ? crateCost : plateCost;
       check(p.balance >= cost, 'Недостаточно монет');
-      const available = specials.filter(s => !state.items.some(i => i.id === s.id));
+      const available = specials.filter(s => !state.items.some(i => i.id === s.id || (s.plate && i.plate === s.plate)));
       const roll = crate ? rand(100) : 99;
-      const data = (roll === 0 && available.length)
+      const data = !crate ? spinPlate(state.items, rand) : (roll === 0 && available.length)
         ? available[rand(available.length)] : rollPlate(state, roll >= 1 && roll <= 20, rand);
-      const award = issue(state, who, data);
-      const text = (award.plate || award.name) + ' · ' + (award.edition ? 'Стример' : rarity(award.plate));
+      const award = issue(state, who, data.plate ? {...data, wear:rand(10000)} : data);
+      const text = (award.plate || award.name) + ' · ' + (award.plate ? tierOf(award.plate).title + ' · ' + conditionOf(award).title : 'Стример');
       post(p, -cost, (crate ? 'Контейнер · ' : 'МРЭО · ') + text);
       return { text, award };
     }

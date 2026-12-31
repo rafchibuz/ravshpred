@@ -3,19 +3,22 @@ import { ArrowUp, Check, Flag, Gauge, LockKeyhole, Target, Wrench, Zap } from 'l
 import { cars } from './catalog.js';
 import { parts, specs, telemetry, gears, limiterLimit, launchLimit } from './drive.js';
 import { money, seconds, art, Plate } from './vehicle.jsx';
+import { CarPreview } from './CarPreview.jsx';
 import { RaceTrack } from './RaceTrack.jsx';
 import './racing.css';
 
-const stock = cars.filter(c => c.price);
+const stock = cars.filter(c => c.price).sort((a,b)=>a.price-b.price);
 const timeOf = d => d.finish ? seconds(d.finish) : d.fault;
 
 export function Showroom({me, act, inventory, goal, pickGoal, room, go}) {
   const [sort,setSort] = useState('price');
-  const models = sort === 'price' ? stock : sort === 'fast' ? [...stock].reverse() :
-    stock.filter(c => c.price <= me.balance);
+  const [vaz,onlyVaz] = useState(false);
+  const models = stock.filter(c=>(!vaz || c.vaz) && (sort!=='can' || c.price<=me.balance));
+  if (sort==='fast') models.sort((a,b)=>a.time-b.time);
   return <>
     <div className="shop-tools">
-      <p>10 моделей · Время на 402 м при идеальном старте и переключениях</p>
+      <button className="soft" aria-pressed={vaz} onClick={()=>onlyVaz(!vaz)}>{vaz && <Check/>} АвтоВАЗ · {stock.filter(c=>c.vaz).length}</button>
+      <p>Показано {models.length} из {stock.length} · 402 м без тюнинга</p>
       <select aria-label="Сортировка" value={sort} onChange={e=>setSort(e.target.value)}>
         <option value="price">Сначала дешевле</option>
         <option value="fast">Сначала быстрее</option>
@@ -58,13 +61,14 @@ export function Goal({goal,me,go}) {
 }
 
 export function Tune({car,me,act,go,room}) {
+  const [factory,showFactory] = useState(false);
   if (!car) return <Locked go={go}/>;
   const {time,window} = specs(car);
   return <>
     <section className="panel workshop">
-      <img alt={car.name} src={art(car.id)}/>
+      <CarPreview car={car} stock={factory}/>
       <div className="pad">
-        <small className="label">Мастерская · #{car.uid}</small>
+        <small className="label">{factory?'Заводской вид':'Мастерская'} · #{car.uid}</small>
         <h2>{car.name}</h2>
         <div className="stats">
           <span><b>{seconds(time)}</b>402 метра</span>
@@ -72,10 +76,11 @@ export function Tune({car,me,act,go,room}) {
         </div>
         <p>Улучшения устанавливаются на эту машину и остаются на ней при продаже.</p>
         <button className="primary" onClick={()=>go('Драг')}><Flag/> На драг</button>
+        {specs(car).level>0 && <button className="compare" aria-pressed={factory} onClick={()=>showFactory(!factory)}>{factory?'Мой тюнинг':'Заводской вид'}</button>}
       </div>
     </section>
     <div className="cards tuning">
-      {parts.map(({key,name,effect,costs})=>{
+      {parts.map(({key,name,effect,costs,style})=>{
         const level = car.mods?.[key] || 0;
         const cost = costs[level];
         return <article className="panel pad" key={key}>
@@ -83,8 +88,9 @@ export function Tune({car,me,act,go,room}) {
           <h3>{name}</h3>
           <div className="levels">{costs.map((price,i)=><i key={price} className={i<level?'installed':''}/>)}</div>
           <p>{effect} за уровень</p>
+          <small className="visual-mod">{cost?'Далее · ':''}{style[Math.min(level,style.length-1)]}</small>
           <button className="soft" disabled={!!room || !cost || me.balance<cost}
-            onClick={()=>act('tune',{uid:car.uid,part:key})}>
+            onClick={()=>{showFactory(false);act('tune',{uid:car.uid,part:key});}}>
             {room?'Идёт заезд':!cost?'Максимум':<><Wrench/> Улучшить · {money(cost)}</>}
           </button>
         </article>;
@@ -211,7 +217,7 @@ export function Drag(ctx) {
   if (room) return room.green ? <Drive {...ctx}/> : <Lobby {...ctx}/>;
   if (!car) return <Locked go={go}/>;
   const finished = recording && me.lastRace;
-  const preview = {drivers:[{player:ctx.player,car:car.name},{player:null,car:car.name,name:'Бот'}]};
+  const preview = {drivers:[{player:ctx.player,car:car.name,uid:car.uid,mods:car.mods},{player:null,car:car.name,name:'Бот'}]};
   const watch = ()=>{
     const duration = Math.max(...[finished.own,finished.rival].map(s=>s.finish || (s.end ? s.end+limiterLimit : s.fault==='Пропуск старта' ? launchLimit : 0)));
     startReplay({...recording,green:Date.now()+1000,duration:duration+1000});
@@ -229,7 +235,7 @@ export function Drag(ctx) {
             {replay ? 'Завершить повтор' : 'Повтор заезда'}
           </button>}
           <small className="label">402 м · {seconds(time)} · зона {window} мс</small>
-          {plate && <Plate value={plate.plate}/>}
+          {plate && <Plate value={plate.plate} item={plate}/>}
         </div>
         <p>На зелёный жми газ. Переключайся в зелёной зоне кнопкой или клавишей {keyName || 'пробел'}. На пятой машина финиширует сама.</p>
         <small>Победы {me.wins} / {me.races} · Рекорд {me.best ? seconds(me.best) : '—'}</small>

@@ -2,16 +2,15 @@ import React, { useLayoutEffect, useRef } from 'react';
 import { cars } from './catalog.js';
 import { telemetry } from './drive.js';
 import { createScene } from './track.js';
-import racersUrl from './racers.webp';
+import { atlases } from './CarPreview.jsx';
 import skylineUrl from './skyline.webp';
 
 const sky = new Image();
 sky.src = skylineUrl;
-const atlas = new Image();
-atlas.src = racersUrl;
+
 
 function lane(driver) {
-  return {...driver,model:cars.find(c=>c.name===driver.car)?.id};
+  return {...driver,model:driver.model ?? cars.find(c=>c.name===driver.car)?.id};
 }
 const metres = s => s.fault || (s.finish ? (s.finish/1000).toFixed(3)+' с' : Math.floor(s.distance)+' м');
 
@@ -30,7 +29,7 @@ export function RaceTrack({room,player,result}) {
     current.current = {drivers:[lane(mine),lane(other)], green:room.green, result};
   },[room,mine,other,result]);
   useLayoutEffect(()=>{
-    const paint = createScene(canvas.current,sky,atlas);
+    const paint = createScene(canvas.current,sky,atlases);
     let frame;
     function draw() {
       if (!canvas.current) return;
@@ -55,14 +54,14 @@ export function RaceTrack({room,player,result}) {
     const observer = new ResizeObserver(draw);
     observer.observe(canvas.current);
     sky.addEventListener('load',draw);
-    atlas.addEventListener('load',draw);
+    for (const atlas of atlases) atlas.addEventListener('load',draw);
     return ()=>{
       cancelAnimationFrame(frame);
       observer.disconnect();
       sky.removeEventListener('load',draw);
-      atlas.removeEventListener('load',draw);
+      for (const atlas of atlases) atlas.removeEventListener('load',draw);
     };
-  },[result,room.green,player,mine.car,other.car]);
+  },[result,room.green,player,mine.car,other.car,mine.uid,other.uid]);
 
   return <div className="race-track">
     <div className="timing">

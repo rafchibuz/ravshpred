@@ -50,7 +50,7 @@ test('доступ к заездам требует свою машину, эк�
   for (const type of ['practice','challenge']) assert.throws(()=>run(s,0,type,{stake:100}));
   assert.throws(()=>run(s,0,'shop',{model:'priora'}));
   assert.throws(()=>run(s,1,'shop',{model:'m5'}));
-  assert.equal(cars.filter(c=>c.price).length,10);
+  assert.equal(cars.filter(c=>c.price).length,19);
   const open = run(funded(),0,'challenge',{stake:100});
   const noCar = run(open,1,'equip',{uid:open.players[1].car});
   assert.throws(()=>run(noCar,1,'join',{room:open.rooms[0].id,stake:100}));

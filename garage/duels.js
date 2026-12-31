@@ -13,7 +13,7 @@ function driver(state, player) {
   const car = state.items.find(i => i.uid === p.car && i.owner === player && !i.price && !i.plate);
   requireRule(car, 'Выберите свою машину в гараже');
   return {
-    player, name: p.name, car: car.name, uid: car.uid, ...specs(car),
+    player, name: p.name, car: car.name, uid: car.uid, model:car.id, mods:{...car.mods}, ...specs(car),
     plate: state.items.find(i => i.uid === p.plate)?.plate, inputs: [], ready: false,
   };
 }
@@ -49,7 +49,7 @@ export function raceAction(state, a, rand, now, post) {
     const room = {id: state.revision + 1, stake, expires: now + 180000, drivers: [d]};
     state.rooms.push(room);
     if (type === 'practice') {
-      room.drivers.push({...d, player: null, name: 'Бот', plate: null, inputs: botInputs(d.time,rand)});
+      room.drivers.push({...d, player: null, name: 'Бот', mods:{}, plate: null, inputs: botInputs(d.time,rand)});
       room.green = now + 3000 + rand(1000);
     }
     return {text:stake ? 'Вызов открыт' : 'Тренировка'};

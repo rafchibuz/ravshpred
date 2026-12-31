@@ -1,5 +1,14 @@
 export const cars = [
-  { id: 'priora', name: 'LADA Priora', color: 'Белый жемчуг', time: 17.4, price: 3000 },
+  { id: 'priora', name: 'LADA Priora', color: 'Белый жемчуг', time: 17.4, price: 3000, vaz: true },
+  { id: 'vaz01', name: 'ВАЗ-2101', color: 'Слоновая кость', time: 21.1, price: 2400, vaz: true },
+  { id: 'vaz06', name: 'ВАЗ-2106', color: 'Вишня', time: 19.9, price: 2600, vaz: true },
+  { id: 'vaz07', name: 'ВАЗ-2107', color: 'Тёмный изумруд', time: 19.4, price: 2750, vaz: true },
+  { id: 'vaz08', name: 'ВАЗ-2108', color: 'Алый', time: 18.8, price: 2800, vaz: true },
+  { id: 'vaz14', name: 'ВАЗ-2114', color: 'Серебро', time: 18.2, price: 2900, vaz: true },
+  { id: 'vaz12', name: 'ВАЗ-2112', color: 'Сапфир', time: 17.6, price: 2950, vaz: true },
+  { id: 'niva', name: 'LADA Niva 4×4', color: 'Хаки', time: 21.8, price: 4100, vaz: true },
+  { id: 'granta', name: 'LADA Granta Sport', color: 'Оранжевый', time: 16.9, price: 4800, vaz: true },
+  { id: 'vesta', name: 'LADA Vesta Sport', color: 'Белый жемчуг', time: 16.1, price: 7400, vaz: true },
   { id: 'civic', name: 'Honda Civic EK', color: 'Красный', time: 16.6, price: 5500 },
   { id: 'e36', name: 'BMW M3 E36', color: 'Серебро', time: 15.8, price: 9500 },
   { id: 'evo', name: 'Mitsubishi Lancer Evo VII', color: 'Жёлтый', time: 14.9, price: 15000 },
@@ -33,14 +42,4 @@ export function minePayout(stake, count, opened) {
   let total = stake * 0.97;
   for (let i = 0; i < opened; i++) total *= (25 - i) / (25 - count - i);
   return Math.floor(total);
-}
-export function rarity(plate) {
-  if (specials.some(s => s.plate === plate)) return 'Стример';
-  const [a,b,c] = plate.slice(1,4);
-  const letters = plate[0] === plate[4] && plate[4] === plate[5];
-  if (a === b && b === c) return letters ? 'Мифический' : 'Легендарный';
-  if (letters || (a === '0' && b === '0') || ['123','321','789'].includes(a+b+c)) return 'Эпический';
-  if (a === c) return 'Зеркальный';
-  if (a === b || b === c) return 'Необычный';
-  return 'Обычный';
 }

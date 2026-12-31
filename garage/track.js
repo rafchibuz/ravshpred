@@ -1,6 +1,18 @@
 // Sprite atlas coordinates in a 1350-wide design space. Both rims rotate around
 // their own hubs; the body and lights stay anchored to the contact patches.
+const vaz = {
+  vaz01:[7,39,427,208, 109,173,361,173,22, 126,123],
+  vaz06:[452,39,887,208, 558,173,819,173,22, 126,123],
+  vaz07:[899,39,1346,208, 1008,173,1271,173,23, 126,123],
+  vaz08:[9,245,436,414, 89,378,356,378,23, 332,332],
+  vaz14:[449,246,888,414, 535,378,800,378,23, 330,330],
+  vaz12:[898,244,1345,414, 987,377,1259,377,24, 321,331],
+  niva:[6,448,421,649, 97,606,344,605,27, 549,548],
+  granta:[432,465,881,646, 530,609,794,608,26, 541,554],
+  vesta:[892,472,1341,645, 977,607,1251,607,27, 544,555],
+};
 export const profiles = {
+  ...vaz,
   priora:  [11,30,421,175, 98,144,344,143,23, 97,110],
   civic:   [451,25,860,174, 513,140,780,140,25, 86,108],
   e36:     [891,30,1337,175, 987,139,1260,139,26, 95,110],
@@ -162,7 +174,11 @@ function road(c,w,h,view,texture) {
     glow(c,offset,h*.943,size*.68,h*.065,'#9678fc66');
   }
 }
-function car(c,atlas,profile,nose,y,width,status,color) {
+export function drawCar(c,atlases,driver,nose,y,width,status,color) {
+  const {model,mods={}} = driver;
+  const atlas = atlases[vaz[model]?1:0];
+  const profile = profiles[model] || profiles.priora;
+  const accent = ['#9ec3ff','#43f4ed','#b17aff','#ffac38'][mods.gearbox||0];
   const [left,top,right,bottom,ax,ay,bx,by,r,tail,head] = profile;
   const scale = width/(right-left);
   const ratio = atlas.naturalWidth/1350;
@@ -172,8 +188,12 @@ function car(c,atlas,profile,nose,y,width,status,color) {
   c.translate(-right,-bottom);
   const mid = (left+right)*.5;
   glow(c,mid,bottom,285,32,'#050410');
-  glow(c,mid,bottom+4,225,19,color+'d9');
+  if(color) glow(c,mid,bottom+4,225,19,color+'d9');
   glow(c,mid,bottom-5,245,16,'#070813');
+  if (mods.gearbox) {
+    glow(c,mid,bottom+1,258,23+mods.gearbox*6,accent);
+    glow(c,mid,bottom+3,205,20,accent);
+  }
   glow(c,right+85,bottom-2,168,18,'#cae9ff99');
   glow(c,left-20,bottom-5,82,12,'#fc2b5777');
   const beam = c.createLinearGradient(right-28,0,right+212,0);
@@ -199,11 +219,17 @@ function car(c,atlas,profile,nose,y,width,status,color) {
       c.translate(x,y);
       c.rotate(angle%(Math.PI*2));
       c.translate(-x,-y);
-      draw(x-r-1,y-r-1,2*r+2,2*r+2);
+      if(mods.tires) rim(c,x,y,r,mods.tires);
+      else draw(x-r-1,y-r-1,2*r+2,2*r+2);
       c.restore();
     }
   }
-  rect(c,color,ax+36,bottom-13,bx-ax-72,2);
+  const sill = Math.round((ay+by)/2)-(model==='niva'?14:5);
+  if(mods.engine) livery(c,ax,bx,sill,mods.engine,accent,driver.uid);
+  if(mods.gearbox) {
+    rect(c,'#141726',ax+38,sill,bx-ax-76,8);
+    rect(c,accent,ax+38,sill+5,bx-ax-76,3);
+  } else if(color) rect(c,color,ax+38,sill+5,bx-ax-76,2);
   glow(c,right-21,head,35,16,'#b3dcff');
   glow(c,right-21,head,15,7,'#fff');
   glow(c,left+13,tail,34,19,'#ff1545');
@@ -221,7 +247,7 @@ function car(c,atlas,profile,nose,y,width,status,color) {
   c.restore();
 }
 
-export function createScene(canvas,sky,atlas) {
+export function createScene(canvas,sky,atlases) {
   const c = canvas.getContext('2d',{alpha:false});
   const texture = asphalt(c);
   return function paint(drivers,statuses) {
@@ -239,7 +265,7 @@ export function createScene(canvas,sky,atlas) {
     road(c,w,h,view,texture);
     for(const i of [1,0]) {
       const status = statuses[i];
-      car(c,atlas,profiles[drivers[i].model] || profiles.priora,
+      drawCar(c,atlases,drivers[i],
         view.x(status.distance),h*(i ? .68 : .93),view.size*(i ? .94 : 1),
         status,i?'#ff446e':'#9660ff');
       // Keep the lane identifiable when both drivers own the same model.
@@ -256,4 +282,65 @@ export function createScene(canvas,sky,atlas) {
       }
     }
   };
+}
+function rim(c,x,y,r,level) {
+  const spokes = [0,5,7,10][level];
+  const metal = ['','#dedfe7','#d4945f','#ffd467'][level];
+  c.save();
+  c.translate(x,y);
+  function circle(radius,fill) {
+    c.beginPath();
+    c.arc(0,0,radius,0,Math.PI*2);
+    c.fillStyle=fill;
+    c.fill();
+  }
+  circle(r,'#14141e');
+  const alloy = gradient(c,-r,2*r,[metal,'#fff',metal,'#443634',metal]);
+  circle(r-1,alloy);
+  circle(r-2.8,'#11131d');
+  circle(r*.70,gradient(c,-r,2*r,['#a0a5b0','#1b1b20','#787d89']));
+  circle(r*.55,'#252531');
+  rect(c,'#bf2931',r*.51,-6,5,12);
+  for(let i=0;i<spokes;i++) {
+    c.rotate(Math.PI*2/spokes);
+    const surface = c.createLinearGradient(-3,0,3,0);
+    surface.addColorStop(0,'#1b1924');
+    surface.addColorStop(.38,metal);
+    surface.addColorStop(.56,level===1?'#ffffff':metal);
+    surface.addColorStop(1,'#4e4845');
+    c.fillStyle=surface;
+    c.beginPath();
+    c.moveTo(-2,0);
+    c.lineTo(-3,-r+2);
+    c.lineTo(1,-r+2);
+    c.lineTo(3,0);
+    c.fill();
+  }
+  circle(5,metal);
+  circle(3,'#22212b');
+  circle(1.7,'#ccc');
+  c.restore();
+}
+
+function livery(c,ax,bx,base,level,color,uid) {
+  c.save();
+  c.translate(ax+40,base-34);
+  c.transform(1,0,-.45,1,0,0);
+  const width=bx-ax-94;
+  rect(c,'#090d1ddd',12,13,width,12);
+  rect(c,color,12,25,width,3);
+  if(level>1) {
+    for(let i=0;i<3;i++) {
+      rect(c,'#0e1223',28+i*17,-1,16,36);
+      rect(c,color,28+i*17,-1,11,36);
+    }
+  }
+  if(level>2) {
+    rect(c,'#f3f5ff',width-41,-6,42,37);
+    c.fillStyle='#131422';
+    c.font='900 23px Arial';
+    c.textAlign='center';
+    c.fillText(String((uid || 0)%100).padStart(2,'0'),width-20,21);
+  }
+  c.restore();
 }
