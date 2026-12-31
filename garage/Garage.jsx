@@ -57,7 +57,7 @@ function Garage(ctx) {
     <Goal {...ctx}/>
     <div className="duo">
       <section className="panel starter">
-        {car && specs(car).level>0 ? <div className="car-image"><CarPreview car={car}/></div> :
+        {car && (specs(car).level || Object.keys(car.style || {}).length) ? <div className="car-image"><CarPreview car={car}/></div> :
           <div className="car-image" style={{backgroundImage:'url('+art(model.id)+')'}}/>}
         <div className="info">
           <small className="label"><Gauge size={16}/>{car ? 'На старте' : 'Автосалон'}</small>
@@ -115,7 +115,7 @@ function Picture({item}) {
   if(item.plate) return <div className="plate-art" style={{'--accent':tierOf(item.plate).color}}>
     <Plate value={item.plate} item={item.uid ? item : undefined}/>
   </div>;
-  return specs(item).level ? <CarPreview car={item}/> : <img alt={item.name} src={art(item.id)}/>;
+  return specs(item).level || Object.keys(item.style || {}).length ? <CarPreview car={item}/> : <img alt={item.name} src={art(item.id)}/>;
 }
 function Item({item, me, player, names, act, market}) {
   const [price,set] = useState('500');
@@ -325,7 +325,7 @@ function App({seat}) {
         {tab!=='Гараж' && <div className="heading"><h2>{tab}</h2><span>#{rank} по балансу</span></div>}
         {tab==='Гараж' && <Garage {...ctx}/>}
         {tab==='Автосалон' && <Showroom {...ctx}/>}
-        {tab==='Тюнинг' && <Tune {...ctx}/>}
+        {tab==='Тюнинг' && <Tune key={car?.uid+JSON.stringify(car?.style || {})} {...ctx}/>}
         {tab==='Драг' && <Drag {...ctx}/>}
         {tab==='МРЭО' && <PlateSlot {...ctx}/>}
         {tab==='Контейнеры' && <Crates {...ctx}/>}

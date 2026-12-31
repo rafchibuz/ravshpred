@@ -1,3 +1,6 @@
+import { appearance } from './style.js';
+import { paintedBody, bodyKit, wing } from './body.js';
+
 // Sprite atlas coordinates in a 1350-wide design space. Both rims rotate around
 // their own hubs; the body and lights stay anchored to the contact patches.
 const vaz = {
@@ -27,8 +30,8 @@ export const profiles = {
   x5:      [896,572,1341,742, 990,705,1267,705,27, 638,655],
 };
 
-export function camera(width, height, distances) {
-  const size = Math.min(height * .615, width * .36);
+export function camera(width, height, distances, aspect=0) {
+  const size = Math.min(height * Math.min(.615,.24/Math.max(.01,aspect)), width * .36);
   const mid = (distances[0] + distances[1]) / 2;
   const ppm = size / 4.65;
   // Track both bumpers at road scale in close races. Compress big gaps so that
@@ -178,7 +181,8 @@ export function drawCar(c,atlases,driver,nose,y,width,status,color) {
   const {model,mods={}} = driver;
   const atlas = atlases[vaz[model]?1:0];
   const profile = profiles[model] || profiles.priora;
-  const accent = ['#9ec3ff','#43f4ed','#b17aff','#ffac38'][mods.gearbox||0];
+  const {paint,tint,kit,neon,rims,spoiler} = appearance(driver);
+  const accent = neon || '#bfcce5';
   const [left,top,right,bottom,ax,ay,bx,by,r,tail,head] = profile;
   const scale = width/(right-left);
   const ratio = atlas.naturalWidth/1350;
@@ -188,10 +192,10 @@ export function drawCar(c,atlases,driver,nose,y,width,status,color) {
   c.translate(-right,-bottom);
   const mid = (left+right)*.5;
   glow(c,mid,bottom,285,32,'#050410');
-  if(color) glow(c,mid,bottom+4,225,19,color+'d9');
+  if(color && !neon) glow(c,mid,bottom+4,225,19,color+'60');
   glow(c,mid,bottom-5,245,16,'#070813');
-  if (mods.gearbox) {
-    glow(c,mid,bottom+1,258,23+mods.gearbox*6,accent);
+  if (neon) {
+    glow(c,mid,bottom+1,258,38,accent);
     glow(c,mid,bottom+3,205,20,accent);
   }
   glow(c,right+85,bottom-2,168,18,'#cae9ff99');
@@ -208,7 +212,8 @@ export function drawCar(c,atlases,driver,nose,y,width,status,color) {
   c.fill();
   if (atlas.naturalWidth) {
     const draw = (x,y,w,h) => c.drawImage(atlas,x*ratio,y*ratio,w*ratio,h*ratio,x,y,w,h);
-    draw(left,top,right-left,bottom-top);
+    if(paint || tint) c.drawImage(paintedBody(atlas,model,profile,paint,tint),left,top,right-left,bottom-top);
+    else draw(left,top,right-left,bottom-top);
     // Rotate the actual alloys. Tyres stay in contact with the road.
     const angle = status.distance * (right-left) / (4.65 * (r+8));
     for (const [x,y] of [[ax,ay],[bx,by]]) {
@@ -219,17 +224,21 @@ export function drawCar(c,atlases,driver,nose,y,width,status,color) {
       c.translate(x,y);
       c.rotate(angle%(Math.PI*2));
       c.translate(-x,-y);
-      if(mods.tires) rim(c,x,y,r,mods.tires);
+      if(rims) rim(c,x,y,r,rims);
       else draw(x-r-1,y-r-1,2*r+2,2*r+2);
       c.restore();
     }
   }
   const sill = Math.round((ay+by)/2)-(model==='niva'?14:5);
   if(mods.engine) livery(c,ax,bx,sill,mods.engine,accent,driver.uid);
-  if(mods.gearbox) {
-    rect(c,'#141726',ax+38,sill,bx-ax-76,8);
-    rect(c,accent,ax+38,sill+5,bx-ax-76,3);
-  } else if(color) rect(c,color,ax+38,sill+5,bx-ax-76,2);
+  if(spoiler) wing(c,model,spoiler,paint || accent);
+  if(kit) bodyKit(c,profile,kit,sill,paint || accent);
+  if(neon) {
+    const led = kit ? Math.min(ay+12,sill+17) : sill+6;
+    rect(c,'#141726',ax+42,led-3,bx-ax-84,5);
+    rect(c,accent,ax+42,led,bx-ax-84,3);
+    glow(c,mid,led+4,(bx-ax)*.6,12,neon+'a0');
+  }
   glow(c,right-21,head,35,16,'#b3dcff');
   glow(c,right-21,head,15,7,'#fff');
   glow(c,left+13,tail,34,19,'#ff1545');
@@ -260,7 +269,9 @@ export function createScene(canvas,sky,atlases) {
       canvas.height=height;
       c.setTransform(width/w,0,0,height/h,0,0);
     }
-    const view = camera(w,h,statuses.map(s=>s.distance));
+    // A tall car in the near lane must clear the tyres of the far lane.
+    const [left,top,right,bottom] = profiles[drivers[0].model] || profiles.priora;
+    const view = camera(w,h,statuses.map(s=>s.distance),(bottom-top+(drivers[0].style?.spoiler?20:0))/(right-left));
     skyline(c,w,h,view.scroll,sky);
     road(c,w,h,view,texture);
     for(const i of [1,0]) {
@@ -284,8 +295,8 @@ export function createScene(canvas,sky,atlases) {
   };
 }
 function rim(c,x,y,r,level) {
-  const spokes = [0,5,7,10][level];
-  const metal = ['','#dedfe7','#d4945f','#ffd467'][level];
+  const spokes = [0,5,7,10,12,6][level];
+  const metal = ['','#dedfe7','#d4945f','#ffd467','#515868','#ffffff'][level];
   c.save();
   c.translate(x,y);
   function circle(radius,fill) {

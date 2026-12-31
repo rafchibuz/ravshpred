@@ -1,4 +1,5 @@
 import { parts } from './drive.js';
+import { validStyle, quote } from './style.js';
 import { advanceRaces, myRoom, raceAction } from './duels.js';
 import { randomInt } from 'node:crypto';
 import { cars, specials, plateCost, crateCost, wheel, reds, groups, minePayout } from './catalog.js';
@@ -138,9 +139,20 @@ function execute(state, a, rand, now) {
   const my = uid => state.items.find(i => i.uid === uid && i.owner === who);
   const item = my(a.uid);
   const inUse = i => i.uid === p.car || i.uid === p.plate;
-  if (['shop','equip','tune'].includes(a.type))
+  if (['shop','equip','tune','customize'].includes(a.type))
     check(!myRoom(state,who), 'Завершите заезд или отмените вызов');
   switch (a.type) {
+    case 'customize': {
+      check(item && !item.plate && !item.price, 'Выберите свою машину вне продажи');
+      check(validStyle(a.style), 'Проверьте параметры внешнего вида');
+      const {price,unlock,changed} = quote(item,a.style);
+      check(changed, 'Оформление уже установлено');
+      check(a.price===price, 'Стоимость изменилась');
+      if (price) post(p,-price,item.name+' · внешний вид');
+      item.unlocked = [...(item.unlocked || []),...unlock];
+      item.style = {...a.style};
+      return {text:item.name+' · внешний вид сохранён'};
+    }
     case 'tune': {
       check(item && !item.plate && !item.price, 'Выберите свою машину вне продажи');
       const part = parts.find(x => x.key === a.part);

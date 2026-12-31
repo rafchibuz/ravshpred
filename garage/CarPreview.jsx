@@ -15,7 +15,7 @@ export function CarPreview({car,stock=false}) {
     const c = canvas.current.getContext('2d');
     function paint() {
       c.clearRect(0,0,1000,520);
-      drawCar(c,atlases,{model:car.id,uid:car.uid,mods:stock ? {} : car.mods},865,426,730,{distance:0},null);
+      drawCar(c,atlases,{model:car.id,uid:car.uid,mods:stock ? {} : car.mods,style:stock ? {} : car.style},865,426,730,{distance:0},null);
     }
     paint();
     for(const a of atlases) a.addEventListener('load',paint);

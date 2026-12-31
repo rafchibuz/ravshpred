@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowUp, Check, Flag, Gauge, LockKeyhole, Target, Wrench, Zap } from 'lucide-react';
+import { ArrowUp, Check, Flag, Gauge, LockKeyhole, Target, Wrench, Zap, Palette } from 'lucide-react';
 import { cars } from './catalog.js';
 import { parts, specs, telemetry, gears, limiterLimit, launchLimit } from './drive.js';
 import { money, seconds, art, Plate } from './vehicle.jsx';
 import { CarPreview } from './CarPreview.jsx';
+import { Styling } from './Styling.jsx';
 import { RaceTrack } from './RaceTrack.jsx';
 import './racing.css';
 
@@ -60,9 +61,22 @@ export function Goal({goal,me,go}) {
   </section>;
 }
 
-export function Tune({car,me,act,go,room}) {
-  const [factory,showFactory] = useState(false);
+export function Tune(ctx) {
+  const {car,go} = ctx;
+  const [visual,change] = useState(true);
+  const [draft,setDraft] = useState(car?.style || {});
   if (!car) return <Locked go={go}/>;
+  return <>
+    <div className="workshop-tabs">
+      <button aria-pressed={visual} onClick={()=>change(true)}><Palette/> Внешний вид</button>
+      <button aria-pressed={!visual} onClick={()=>change(false)}><Wrench/> Характеристики</button>
+    </div>
+    {visual ? <Styling {...ctx} draft={draft} setDraft={setDraft}/> : <Performance {...ctx}/>}
+  </>;
+}
+
+function Performance({car,me,act,go,room}) {
+  const [factory,showFactory] = useState(false);
   const {time,window} = specs(car);
   return <>
     <section className="panel workshop">
@@ -76,7 +90,7 @@ export function Tune({car,me,act,go,room}) {
         </div>
         <p>Улучшения устанавливаются на эту машину и остаются на ней при продаже.</p>
         <button className="primary" onClick={()=>go('Драг')}><Flag/> На драг</button>
-        {specs(car).level>0 && <button className="compare" aria-pressed={factory} onClick={()=>showFactory(!factory)}>{factory?'Мой тюнинг':'Заводской вид'}</button>}
+        {(specs(car).level>0 || Object.keys(car.style || {}).length>0) && <button className="compare" aria-pressed={factory} onClick={()=>showFactory(!factory)}>{factory?'Мой тюнинг':'Заводской вид'}</button>}
       </div>
     </section>
     <div className="cards tuning">
@@ -88,7 +102,8 @@ export function Tune({car,me,act,go,room}) {
           <h3>{name}</h3>
           <div className="levels">{costs.map((price,i)=><i key={price} className={i<level?'installed':''}/>)}</div>
           <p>{effect} за уровень</p>
-          <small className="visual-mod">{cost?'Далее · ':''}{style[Math.min(level,style.length-1)]}</small>
+          <small className="visual-mod">{(key==='tires' && car.style?.rims!=null) || (key==='gearbox' && car.style?.neon!=null) ?
+            'Сохранится выбранный внешний вид' : (cost?'Далее · ':'')+style[Math.min(level,style.length-1)]}</small>
           <button className="soft" disabled={!!room || !cost || me.balance<cost}
             onClick={()=>{showFactory(false);act('tune',{uid:car.uid,part:key});}}>
             {room?'Идёт заезд':!cost?'Максимум':<><Wrench/> Улучшить · {money(cost)}</>}
@@ -138,6 +153,7 @@ function Lobby({room,player,act,keyName}) {
   return <section className="panel pad lobby">
     <small className="label">Дуэль #{room.id} · осталось {Math.max(0,Math.ceil((room.expires-now)/1000))} с</small>
     <h2>{other ? 'Банк '+money(2*room.stake) : 'Ищем соперника'}</h2>
+    {other && <RaceTrack room={room} player={player}/>}
     {room.drivers.map(d=><div className="entrant" key={d.player}>
       <strong>{d.name}</strong><span>{d.car} · {seconds(d.time)} · {d.window} мс</span>
       <b>{d.ready ? 'Готов' : 'Ожидает'}</b>
@@ -217,7 +233,7 @@ export function Drag(ctx) {
   if (room) return room.green ? <Drive {...ctx}/> : <Lobby {...ctx}/>;
   if (!car) return <Locked go={go}/>;
   const finished = recording && me.lastRace;
-  const preview = {drivers:[{player:ctx.player,car:car.name,uid:car.uid,mods:car.mods},{player:null,car:car.name,name:'Бот'}]};
+  const preview = {drivers:[{player:ctx.player,car:car.name,model:car.id,uid:car.uid,mods:car.mods,style:car.style},{player:null,car:car.name,name:'Бот'}]};
   const watch = ()=>{
     const duration = Math.max(...[finished.own,finished.rival].map(s=>s.finish || (s.end ? s.end+limiterLimit : s.fault==='Пропуск старта' ? launchLimit : 0)));
     startReplay({...recording,green:Date.now()+1000,duration:duration+1000});

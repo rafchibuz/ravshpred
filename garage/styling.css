@@ -1,0 +1,56 @@
+.workshop-tabs,.styling .install,.studio-top,.custom-field>div{display:flex;align-items:center;gap:8px}
+.workshop-tabs{margin:0 0 18px}
+.workshop-tabs [aria-pressed=true],.choices [aria-pressed=true],.swatches [aria-pressed=true]:not(.swatch),.studio-top [aria-pressed=true]{background:#352350;border-color:#9567e3;color:#e2d3ff}
+.styling{display:grid;grid-template-columns:1.28fr 1fr;gap:18px;align-items:start}
+.studio{position:relative;background:radial-gradient(ellipse at 50% 80%,color-mix(in srgb,var(--light) 33%,transparent),transparent 72%),linear-gradient(180deg,#12111a,#232131 68%,#100e1a 68%,#252331 97%,#191920);isolation:isolate}
+.studio:before{content:'';position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(90deg,transparent 0 72px,#ffffff0b 73px 74px);mask-image:linear-gradient(transparent 8%,black 46%,transparent 68%)}
+.studio-top{position:absolute;z-index:1;top:18px;left:22px;right:22px;justify-content:space-between}
+.studio-top button{min-height:36px;padding:7px 12px;font-size:13px;background:#1a1725b0}
+.studio-top button:disabled{visibility:hidden}
+.studio-top h2{margin-top:4px;font-size:clamp(18px,2.1vw,26px);font-style:italic;font-weight:850}
+.studio .car-preview{background:none;position:relative;display:block;padding-top:26px}
+.styling .finishes,.styling .fittings{padding:21px 24px}
+.custom-field>div:first-child,.studio-top{justify-content:space-between}
+.custom-field h3{font-size:16px}
+.custom-field span{font-size:12px;color:#aca7bf}
+.custom-field span.payable{color:#ffd27a}
+.custom-field span.opened{color:#6fedbc}
+.custom-field+.custom-field{border-top:1px solid #ffffff0f;margin-top:16px;padding-top:15px}
+.custom-field .swatches,.custom-field .choices{margin-top:11px;gap:7px;flex-wrap:wrap}
+.swatches button,.swatches .mixed{min-height:30px;height:30px;min-width:30px;position:relative;border-radius:50%;padding:0}
+.swatches button svg,.swatches label svg{width:15px;height:15px}
+.swatches .original{padding-inline:10px;border-radius:7px;font-size:12px}
+.swatches .swatch{background:linear-gradient(135deg,#fff8,transparent 44%,#0003),var(--swatch);border:1px solid #ffffff33}
+.swatches .swatch svg{filter:drop-shadow(0 1px 2px #282231);stroke-width:3}
+.swatches .swatch[aria-pressed=true],.mixed:focus-within{box-shadow:0 0 0 2px #1a1922,0 0 0 4px #d4b8ff}
+.swatches .mixed{display:grid;place-items:center;background:conic-gradient(#db3566,#ffb648,#64ce7f,#3e80c7,#7f54e8,#db3566)}
+.mixed input{position:absolute;inset:0;width:100%;height:100%;min-height:0;padding:0;cursor:pointer;opacity:0}
+.choices button{min-height:37px;border-radius:8px;padding:7px 11px;font-size:13px;gap:6px;flex:1}
+.rim-dot{width:16px;height:16px;border:1px solid currentColor;border-radius:50%;background:repeating-conic-gradient(currentColor 0deg 12deg,#12111a 12deg var(--angle))}
+.rim-1{color:#bfc3d0;--angle:72deg}.rim-2{color:#d4945f;--angle:51.43deg}.rim-3{color:#ffd467;--angle:36deg}.rim-4{color:#83869f;--angle:30deg}.rim-5{color:white;--angle:60deg}
+.fittings p{font-size:13px;margin:17px 0}
+.install .primary{flex:1}
+.styling .clear-style{background:none;border:none;color:#bda0ec;font-weight:500;min-height:26px;font-size:13px;margin:10px auto -6px;display:flex;padding:4px}
+.lobby .race-track{margin-block:14px;border-radius:12px}
+.content:has(.styling){container-type:inline-size}
+@container (max-width:915px){
+  .styling{grid-template-columns:minmax(0,1fr);gap:12px}
+  .styling .paint-shop{display:contents}
+  .styling .finishes,.studio{border-radius:16px;border:1px solid var(--border);background-color:var(--base);overflow:hidden}
+  .studio{position:sticky;top:0;z-index:2;box-shadow:0 6px 20px #0e0e16ab}
+  .studio .car-preview{max-height:clamp(182px,34dvh,350px);object-fit:contain}
+  .custom-field{scroll-margin-top:calc(34dvh + 14px)}
+  .seat .studio{position:relative}
+}
+@container (max-width:560px){
+  .workshop-tabs button{font-size:13px;padding:8px;flex:1;gap:6px}
+  .styling .finishes,.styling .fittings{padding:16px}
+  .studio-top{top:12px;left:16px;right:14px}
+  .studio .car-preview{padding-top:48px}
+  .choices button{padding:7px 9px}
+  .swatches button,.swatches .mixed{min-height:34px;height:34px;min-width:34px}
+  .custom-field .swatches{gap:10px}
+}
+@media(max-height:500px){
+  .styling .studio{position:relative}
+}
